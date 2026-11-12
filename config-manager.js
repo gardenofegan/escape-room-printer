@@ -63,6 +63,10 @@ class ConfigManager {
         return this.config[key] !== undefined ? this.config[key] : this.getDefaults()[key];
     }
 
+    set(key, value) {
+        this.config[key] = value;
+    }
+
     getThemePath() {
         const theme = this.config.currentTheme || 'matrix';
         return path.join('themes', theme);
