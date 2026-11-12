@@ -119,6 +119,7 @@ app.whenReady().then(() => {
     if (options.theme) {
       configManager.set('currentTheme', options.theme);
     }
+    await gameManager.init();
     return await gameManager.submitAnswer(String(count));
   });
 

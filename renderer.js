@@ -434,23 +434,46 @@ function selectLength(count) {
     }
 }
 
+function setupLengthCards() {
+    console.log("[DEBUG] setupLengthCards called.");
+    const grid = dom.lengthCardsGrid || document.getElementById('length-cards-grid');
+    if (!grid) return;
+    const cards = grid.querySelectorAll('.length-card');
+    cards.forEach(card => {
+        card.onclick = (e) => {
+            e.preventDefault();
+            const count = parseInt(card.dataset.count) || 5;
+            selectLength(count);
+        };
+    });
+}
+
 // Expose handlers globally to window for direct HTML onclick attributes
 window.selectTheme = selectTheme;
 window.selectLength = selectLength;
 window.launchMission = launchMission;
+window.setupLengthCards = setupLengthCards;
 
 // ========================================================
 // LAUNCH MISSION
 // ========================================================
+let isLaunching = false;
 async function launchMission() {
+    if (isLaunching) {
+        console.log("[DEBUG] Mission launch already in progress, ignoring duplicate trigger.");
+        return;
+    }
+    isLaunching = true;
+    console.log("[DEBUG] launchMission called! Selected theme:", state.selectedTheme, "length:", state.selectedLength);
     soundEngine.play('launch');
-    dom.btnStartGame.disabled = true;
+    if (dom.btnStartGame) dom.btnStartGame.disabled = true;
 
     try {
         const res = await escapeApi.startGame({
             theme: state.selectedTheme,
             count: state.selectedLength
         });
+        console.log("[DEBUG] startGame response:", res);
 
         if (res && res.success) {
             state.mode = 'PLAYING';
@@ -480,11 +503,14 @@ async function launchMission() {
             await appendLog("----------------------------------------", "separator");
 
             soundEngine.play('print');
+        } else {
+            console.error("[DEBUG] startGame returned failure or invalid response:", res);
         }
     } catch (e) {
         console.error("Failed to launch mission:", e);
     } finally {
-        dom.btnStartGame.disabled = false;
+        isLaunching = false;
+        if (dom.btnStartGame) dom.btnStartGame.disabled = false;
     }
 }
 
@@ -911,8 +937,12 @@ function setupActionButtons() {
 // ========================================================
 // MAIN BOOTSTRAP
 // ========================================================
-window.addEventListener('DOMContentLoaded', async () => {
-    console.log("[DEBUG] DOMContentLoaded fired! document.readyState:", document.readyState);
+let isAppInitialized = false;
+async function initApp() {
+    if (isAppInitialized) return;
+    isAppInitialized = true;
+    console.log("[DEBUG] initApp starting, document.readyState:", document.readyState);
+
     setupLengthCards();
     setupInputDeck();
     setupHintDrawer();
@@ -925,15 +955,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     window.addEventListener('pointerdown', () => {
         soundEngine.init();
     }, { once: true });
-});
+}
 
-// Immediate execution fallback in case DOMContentLoaded already fired before script execution
-if (document.readyState === 'complete' || document.readyState === 'interactive') {
-    console.log("[DEBUG] Document already ready, invoking bootstrap directly...");
-    setupLengthCards();
-    setupInputDeck();
-    setupHintDrawer();
-    setupSupervisorControls();
-    setupActionButtons();
-    initThemes();
+if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', initApp);
+} else {
+    initApp();
 }
