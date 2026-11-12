@@ -364,38 +364,22 @@ async function initThemes() {
 }
 
 function renderThemeCards() {
-    console.log("[DEBUG] renderThemeCards called. Target grid:", dom.themeCardsGrid);
+    console.log("[DEBUG] renderThemeCards called.");
     if (!dom.themeCardsGrid) {
         dom.themeCardsGrid = document.getElementById('theme-cards-grid');
     }
-    if (!dom.themeCardsGrid) {
-        console.error("[DEBUG] FATAL: Cannot find #theme-cards-grid in DOM!");
-        return;
-    }
-    dom.themeCardsGrid.innerHTML = '';
-    state.themesList.forEach(t => {
-        const card = document.createElement('div');
-        card.className = `theme-card ${t.id === state.selectedTheme ? 'active' : ''}`;
-        card.style.setProperty('--card-color', t.color);
-        card.dataset.themeId = t.id;
+    if (!dom.themeCardsGrid) return;
 
-        card.innerHTML = `
-            <div class="theme-card-badge">${t.badge}</div>
-            <div class="theme-card-icon">${t.icon}</div>
-            <h3 class="theme-card-title">${t.title}</h3>
-            <div class="theme-card-sub">${t.subtitle}</div>
-            <p class="theme-card-desc">${t.desc}</p>
-        `;
-
-        card.addEventListener('click', () => {
-            console.log("[DEBUG] Theme card clicked:", t.id);
+    // Attach listeners to static or dynamically created cards
+    const cards = dom.themeCardsGrid.querySelectorAll('.theme-card');
+    cards.forEach(card => {
+        card.onclick = () => {
+            const tid = card.dataset.themeId;
+            console.log("[DEBUG] Theme card clicked:", tid);
             soundEngine.play('click');
-            selectTheme(t.id);
-        });
-
-        dom.themeCardsGrid.appendChild(card);
+            selectTheme(tid);
+        };
     });
-    console.log("[DEBUG] Finished rendering theme cards. Count in grid:", dom.themeCardsGrid.children.length);
 }
 
 async function selectTheme(themeId) {
@@ -439,20 +423,18 @@ function applyTheme(themeId, config = {}) {
 // MISSION LENGTH SELECTION
 // ========================================================
 function setupLengthCards() {
-    console.log("[DEBUG] setupLengthCards called. Grid:", dom.lengthCardsGrid);
-    if (!dom.lengthCardsGrid) {
-        dom.lengthCardsGrid = document.getElementById('length-cards-grid');
-    }
-    const cards = dom.lengthCardsGrid ? dom.lengthCardsGrid.querySelectorAll('.length-card') : [];
-    console.log("[DEBUG] Found length cards count:", cards.length);
+    console.log("[DEBUG] setupLengthCards called.");
+    const grid = dom.lengthCardsGrid || document.getElementById('length-cards-grid');
+    if (!grid) return;
+    const cards = grid.querySelectorAll('.length-card');
     cards.forEach(card => {
-        card.addEventListener('click', (e) => {
+        card.onclick = (e) => {
             console.log("[DEBUG] Length card clicked:", card.dataset.count);
             soundEngine.play('click');
             cards.forEach(c => c.classList.remove('active'));
             card.classList.add('active');
             state.selectedLength = parseInt(card.dataset.count) || 5;
-        });
+        };
     });
 }
 
