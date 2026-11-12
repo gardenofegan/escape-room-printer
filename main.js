@@ -80,6 +80,9 @@ function createWindow() {
 
   mainWindow.loadFile('index.html');
 
+  // Open DevTools in windowed or dev mode to assist troubleshooting
+  mainWindow.webContents.openDevTools({ mode: 'detach' });
+
   mainWindow.webContents.setWindowOpenHandler(() => {
     return { action: 'deny' };
   });

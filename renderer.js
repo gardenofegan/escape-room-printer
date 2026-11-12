@@ -339,22 +339,39 @@ const dom = {
 // THEME SWITCHER & INITIALIZATION
 // ========================================================
 async function initThemes() {
+    console.log("[DEBUG] initThemes invoked");
     try {
+        if (!dom.themeCardsGrid) {
+            console.error("[DEBUG] dom.themeCardsGrid is NULL! Looking up by ID...");
+            dom.themeCardsGrid = document.getElementById('theme-cards-grid');
+        }
+        console.log("[DEBUG] Fetching themes list via api.getThemesList()...");
         state.themesList = await api.getThemesList();
+        console.log("[DEBUG] Themes list fetched successfully:", state.themesList ? state.themesList.length : 0);
         renderThemeCards();
 
+        console.log("[DEBUG] Fetching current theme via api.getTheme()...");
         const current = await api.getTheme();
+        console.log("[DEBUG] Current theme fetched:", current);
         if (current && current.name) {
             applyTheme(current.name, current.config);
         } else {
             applyTheme('matrix');
         }
     } catch (e) {
-        console.error("Theme initialization error:", e);
+        console.error("[DEBUG] Theme initialization error:", e);
     }
 }
 
 function renderThemeCards() {
+    console.log("[DEBUG] renderThemeCards called. Target grid:", dom.themeCardsGrid);
+    if (!dom.themeCardsGrid) {
+        dom.themeCardsGrid = document.getElementById('theme-cards-grid');
+    }
+    if (!dom.themeCardsGrid) {
+        console.error("[DEBUG] FATAL: Cannot find #theme-cards-grid in DOM!");
+        return;
+    }
     dom.themeCardsGrid.innerHTML = '';
     state.themesList.forEach(t => {
         const card = document.createElement('div');
@@ -371,12 +388,14 @@ function renderThemeCards() {
         `;
 
         card.addEventListener('click', () => {
+            console.log("[DEBUG] Theme card clicked:", t.id);
             soundEngine.play('click');
             selectTheme(t.id);
         });
 
         dom.themeCardsGrid.appendChild(card);
     });
+    console.log("[DEBUG] Finished rendering theme cards. Count in grid:", dom.themeCardsGrid.children.length);
 }
 
 async function selectTheme(themeId) {
@@ -420,10 +439,17 @@ function applyTheme(themeId, config = {}) {
 // MISSION LENGTH SELECTION
 // ========================================================
 function setupLengthCards() {
-    dom.lengthCardsGrid.querySelectorAll('.length-card').forEach(card => {
-        card.addEventListener('click', () => {
+    console.log("[DEBUG] setupLengthCards called. Grid:", dom.lengthCardsGrid);
+    if (!dom.lengthCardsGrid) {
+        dom.lengthCardsGrid = document.getElementById('length-cards-grid');
+    }
+    const cards = dom.lengthCardsGrid ? dom.lengthCardsGrid.querySelectorAll('.length-card') : [];
+    console.log("[DEBUG] Found length cards count:", cards.length);
+    cards.forEach(card => {
+        card.addEventListener('click', (e) => {
+            console.log("[DEBUG] Length card clicked:", card.dataset.count);
             soundEngine.play('click');
-            dom.lengthCardsGrid.querySelectorAll('.length-card').forEach(c => c.classList.remove('active'));
+            cards.forEach(c => c.classList.remove('active'));
             card.classList.add('active');
             state.selectedLength = parseInt(card.dataset.count) || 5;
         });
@@ -903,6 +929,7 @@ function setupActionButtons() {
 // MAIN BOOTSTRAP
 // ========================================================
 window.addEventListener('DOMContentLoaded', async () => {
+    console.log("[DEBUG] DOMContentLoaded fired! document.readyState:", document.readyState);
     setupLengthCards();
     setupInputDeck();
     setupHintDrawer();
@@ -916,3 +943,14 @@ window.addEventListener('DOMContentLoaded', async () => {
         soundEngine.init();
     }, { once: true });
 });
+
+// Immediate execution fallback in case DOMContentLoaded already fired before script execution
+if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    console.log("[DEBUG] Document already ready, invoking bootstrap directly...");
+    setupLengthCards();
+    setupInputDeck();
+    setupHintDrawer();
+    setupSupervisorControls();
+    setupActionButtons();
+    initThemes();
+}
