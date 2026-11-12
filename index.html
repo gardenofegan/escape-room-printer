@@ -66,21 +66,21 @@
                         <span class="step-label">SELECT MISSION THEME</span>
                     </div>
                     <div class="theme-cards-grid" id="theme-cards-grid">
-                        <div class="theme-card active" style="--card-color: #00ff66;" data-theme-id="matrix">
+                        <div class="theme-card active" style="--card-color: #00ff66;" data-theme-id="matrix" onclick="selectTheme('matrix')">
                             <div class="theme-card-badge">CYBERPUNK</div>
                             <div class="theme-card-icon">💻</div>
                             <h3 class="theme-card-title">Matrix Cyber Heist</h3>
                             <div class="theme-card-sub">Cyberpunk Mainframe Infiltration</div>
                             <p class="theme-card-desc">Bypass corporate digital ICE, crack cryptographic databanks, and extract classified files before the lockdown countdown strikes zero.</p>
                         </div>
-                        <div class="theme-card" style="--card-color: #e6b800;" data-theme-id="pyramid">
+                        <div class="theme-card" style="--card-color: #e6b800;" data-theme-id="pyramid" onclick="selectTheme('pyramid')">
                             <div class="theme-card-badge">ARCHAEOLOGY</div>
                             <div class="theme-card-icon">🏺</div>
                             <h3 class="theme-card-title">Ancient Egyptian Tomb</h3>
                             <div class="theme-card-sub">Curse of Anubis Archaeology</div>
                             <p class="theme-card-desc">Venture into the labyrinthine tomb of the Sun God, decipher forgotten hieroglyphs, and unlock stone chambers before the sands collapse.</p>
                         </div>
-                        <div class="theme-card" style="--card-color: #00d4ff;" data-theme-id="agent">
+                        <div class="theme-card" style="--card-color: #00d4ff;" data-theme-id="agent" onclick="selectTheme('agent')">
                             <div class="theme-card-badge">ESPIONAGE</div>
                             <div class="theme-card-icon">🕵️</div>
                             <h3 class="theme-card-title">Secret Agent</h3>
@@ -97,25 +97,25 @@
                         <span class="step-label">SELECT MISSION LENGTH</span>
                     </div>
                     <div class="length-cards-grid" id="length-cards-grid">
-                        <button class="length-card active" data-count="5">
+                        <button class="length-card active" data-count="5" onclick="selectLength(5)">
                             <div class="length-tag">QUICK RUN</div>
                             <div class="length-val">5</div>
                             <div class="length-unit">PUZZLES</div>
                             <div class="length-time">~25 MIN</div>
                         </button>
-                        <button class="length-card" data-count="10">
+                        <button class="length-card" data-count="10" onclick="selectLength(10)">
                             <div class="length-tag">STANDARD</div>
                             <div class="length-val">10</div>
                             <div class="length-unit">PUZZLES</div>
                             <div class="length-time">~50 MIN</div>
                         </button>
-                        <button class="length-card" data-count="15">
+                        <button class="length-card" data-count="15" onclick="selectLength(15)">
                             <div class="length-tag">MARATHON</div>
                             <div class="length-val">15</div>
                             <div class="length-unit">PUZZLES</div>
                             <div class="length-time">~75 MIN</div>
                         </button>
-                        <button class="length-card" data-count="20">
+                        <button class="length-card" data-count="20" onclick="selectLength(20)">
                             <div class="length-tag">EXPERT</div>
                             <div class="length-val">20</div>
                             <div class="length-unit">PUZZLES</div>
@@ -126,7 +126,7 @@
 
                 <!-- Launch Action Bar -->
                 <div class="picker-action-bar">
-                    <button class="btn-launch-primary" id="btn-start-game">
+                    <button class="btn-launch-primary" id="btn-start-game" onclick="launchMission()">
                         <span class="btn-glitch-layer">ENGAGE MISSION</span>
                         <span class="btn-launch-text">ENGAGE MISSION</span>
                         <span class="btn-launch-arrow">▶</span>

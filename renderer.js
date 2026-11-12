@@ -422,21 +422,22 @@ function applyTheme(themeId, config = {}) {
 // ========================================================
 // MISSION LENGTH SELECTION
 // ========================================================
-function setupLengthCards() {
-    console.log("[DEBUG] setupLengthCards called.");
+function selectLength(count) {
+    console.log("[DEBUG] selectLength called:", count);
+    try { soundEngine.play('click'); } catch (e) {}
+    state.selectedLength = parseInt(count) || 5;
     const grid = dom.lengthCardsGrid || document.getElementById('length-cards-grid');
-    if (!grid) return;
-    const cards = grid.querySelectorAll('.length-card');
-    cards.forEach(card => {
-        card.onclick = (e) => {
-            console.log("[DEBUG] Length card clicked:", card.dataset.count);
-            soundEngine.play('click');
-            cards.forEach(c => c.classList.remove('active'));
-            card.classList.add('active');
-            state.selectedLength = parseInt(card.dataset.count) || 5;
-        };
-    });
+    if (grid) {
+        grid.querySelectorAll('.length-card').forEach(c => {
+            c.classList.toggle('active', parseInt(c.dataset.count) === state.selectedLength);
+        });
+    }
 }
+
+// Expose handlers globally to window for direct HTML onclick attributes
+window.selectTheme = selectTheme;
+window.selectLength = selectLength;
+window.launchMission = launchMission;
 
 // ========================================================
 // LAUNCH MISSION
