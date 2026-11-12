@@ -19,7 +19,18 @@ class PuzzleFactory {
             'MICRO_TEXT': this.generateMicroTextPuzzle.bind(this),
             'SPOT_DIFF': this.generateSpotDiffPuzzle.bind(this),
             'WORD_LADDER': this.generateWordLadderPuzzle.bind(this),
-            'REBUS': this.generateRebusPuzzle.bind(this)
+            'REBUS': this.generateRebusPuzzle.bind(this),
+            'MIRROR': this.generateMirrorPuzzle.bind(this),
+            'POLYBIUS': this.generatePolybiusPuzzle.bind(this),
+            'TACTILE': this.generateBrailleMorsePuzzle.bind(this),
+            'NONOGRAM': this.generateNonogramPuzzle.bind(this),
+            'CLOCK': this.generateClockPuzzle.bind(this),
+            'DROP_QUOTE': this.generateDropQuotePuzzle.bind(this),
+            'KAKURO': this.generateKakuroPuzzle.bind(this),
+            'HASHI': this.generateHashiPuzzle.bind(this),
+            'SCYTALE': this.generateScytalePuzzle.bind(this),
+            'TRANSPARENCY': this.generateTransparencyPuzzle.bind(this),
+            'EDGE_MATCH': this.generateEdgeMatchPuzzle.bind(this)
         };
     }
 
@@ -329,6 +340,45 @@ class PuzzleFactory {
         };
     }
 
+    getPigpenSvg(char) {
+        const c = String(char).toUpperCase();
+        // Standard Pigpen Grid 1 (A-I)
+        if (c === 'A') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="32" y1="2" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="32" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+        if (c === 'B') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="2" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="32" y1="2" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="32" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+        if (c === 'C') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="2" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="32" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+        if (c === 'D') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="32" y2="2" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="32" y1="2" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="32" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+        if (c === 'E') return `<svg width="34" height="34" viewBox="0 0 34 34"><rect x="2" y="2" width="30" height="30" fill="none" stroke="black" stroke-width="3"/></svg>`;
+        if (c === 'F') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="32" y2="2" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="2" x2="2" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="32" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+        if (c === 'G') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="32" y2="2" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="32" y1="2" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+        if (c === 'H') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="32" y2="2" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="2" x2="2" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="32" y1="2" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+        if (c === 'I') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="32" y2="2" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="2" x2="2" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+
+        // Standard Pigpen Grid 2 (J-R: with Dot)
+        if (c === 'J') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="32" y1="2" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="32" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="17" cy="17" r="3.5" fill="black"/></svg>`;
+        if (c === 'K') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="2" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="32" y1="2" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="32" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="17" cy="17" r="3.5" fill="black"/></svg>`;
+        if (c === 'L') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="2" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="32" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="17" cy="17" r="3.5" fill="black"/></svg>`;
+        if (c === 'M') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="32" y2="2" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="32" y1="2" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="32" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="17" cy="17" r="3.5" fill="black"/></svg>`;
+        if (c === 'N') return `<svg width="34" height="34" viewBox="0 0 34 34"><rect x="2" y="2" width="30" height="30" fill="none" stroke="black" stroke-width="3"/><circle cx="17" cy="17" r="3.5" fill="black"/></svg>`;
+        if (c === 'O') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="32" y2="2" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="2" x2="2" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="32" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="17" cy="17" r="3.5" fill="black"/></svg>`;
+        if (c === 'P') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="32" y2="2" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="32" y1="2" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="17" cy="17" r="3.5" fill="black"/></svg>`;
+        if (c === 'Q') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="32" y2="2" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="2" x2="2" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="32" y1="2" x2="32" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="17" cy="17" r="3.5" fill="black"/></svg>`;
+        if (c === 'R') return `<svg width="34" height="34" viewBox="0 0 34 34"><line x1="2" y1="2" x2="32" y2="2" stroke="black" stroke-width="3" stroke-linecap="square"/><line x1="2" y1="2" x2="2" y2="32" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="17" cy="17" r="3.5" fill="black"/></svg>`;
+
+        // Standard Pigpen Grid 3 (S-V: X Shape)
+        if (c === 'S') return `<svg width="34" height="34" viewBox="0 0 34 34"><polyline points="2,4 17,24 32,4" fill="none" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+        if (c === 'T') return `<svg width="34" height="34" viewBox="0 0 34 34"><polyline points="4,2 24,17 4,32" fill="none" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+        if (c === 'U') return `<svg width="34" height="34" viewBox="0 0 34 34"><polyline points="30,2 10,17 30,32" fill="none" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+        if (c === 'V') return `<svg width="34" height="34" viewBox="0 0 34 34"><polyline points="2,30 17,10 32,30" fill="none" stroke="black" stroke-width="3" stroke-linecap="square"/></svg>`;
+
+        // Standard Pigpen Grid 4 (W-Z: X Shape + Dot)
+        if (c === 'W') return `<svg width="34" height="34" viewBox="0 0 34 34"><polyline points="2,4 17,24 32,4" fill="none" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="17" cy="11" r="3.5" fill="black"/></svg>`;
+        if (c === 'X') return `<svg width="34" height="34" viewBox="0 0 34 34"><polyline points="4,2 24,17 4,32" fill="none" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="11" cy="17" r="3.5" fill="black"/></svg>`;
+        if (c === 'Y') return `<svg width="34" height="34" viewBox="0 0 34 34"><polyline points="30,2 10,17 30,32" fill="none" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="23" cy="17" r="3.5" fill="black"/></svg>`;
+        if (c === 'Z') return `<svg width="34" height="34" viewBox="0 0 34 34"><polyline points="2,30 17,10 32,30" fill="none" stroke="black" stroke-width="3" stroke-linecap="square"/><circle cx="17" cy="23" r="3.5" fill="black"/></svg>`;
+
+        return `<span style="font-size:24px; font-weight:bold;">${c}</span>`;
+    }
+
     async generateCipherPuzzle(config) {
         // Substitution Cipher
         // config.variant: 'CAESAR' (default), 'PIGPEN', 'ICON'
@@ -425,9 +475,14 @@ class PuzzleFactory {
             const symbols = [];
             for (let char of text) {
                 if (pigpenMap[char]) {
-                    symbols.push({ type: 'pigpen', class: pigpenMap[char], char: char });
+                    symbols.push({
+                        type: 'pigpen',
+                        class: pigpenMap[char],
+                        svg: this.getPigpenSvg(char),
+                        char: char
+                    });
                 } else {
-                    symbols.push({ type: 'text', char: char }); // Spaces, numbers
+                    symbols.push({ type: 'text', char: char, svg: `<span>${char}</span>` }); // Spaces, numbers
                 }
             }
             cipherData.symbols = symbols;
@@ -641,50 +696,36 @@ class PuzzleFactory {
     }
 
     async generateRiddlePuzzle(config) {
-        // Riddle: Classic "What am I?" riddles
-
+        // Engaging teen-friendly escape room riddles with crisp single-word answers
         const riddles = [
-            {
-                text: "The more of me there is, the less you see. What am I?",
-                answer: "DARKNESS"
-            },
-            {
-                text: "I have keys but no locks. I have space but no room. You can enter but can't go inside. What am I?",
-                answer: "KEYBOARD"
-            },
-            {
-                text: "I speak without a mouth and hear without ears. I have no body, but I come alive with the wind. What am I?",
-                answer: "ECHO"
-            },
-            {
-                text: "I have cities, but no houses. I have mountains, but no trees. I have water, but no fish. What am I?",
-                answer: "MAP"
-            },
-            {
-                text: "The more you take, the more you leave behind. What am I?",
-                answer: "FOOTSTEPS"
-            },
-            {
-                text: "I can be cracked, made, told, and played. What am I?",
-                answer: "JOKE"
-            },
-            {
-                text: "I have hands but cannot clap. What am I?",
-                answer: "CLOCK"
-            },
-            {
-                text: "I go up but never come down. What am I?",
-                answer: "AGE"
-            }
+            { text: "I have no flesh, no feathers, no scales, and no bone. Yet I have fingers and thumbs of my own. What am I?", answer: "GLOVE" },
+            { text: "I am tall when I am young, and short when I am old. While with life I glow, wind is my greatest foe. What am I?", answer: "CANDLE" },
+            { text: "I can fill an entire room, but take up no space. What am I?", answer: "LIGHT" },
+            { text: "I speak without a mouth and hear without ears. I have no body, but come alive with wind. What am I?", answer: "ECHO" },
+            { text: "What can travel around the world while staying in a single corner?", answer: "STAMP" },
+            { text: "I have keys that open no doors. I have space with no room. You can enter, but cannot go outside. What am I?", answer: "KEYBOARD" },
+            { text: "If you drop me I crack, but give me a smile and I smile right back. What am I?", answer: "MIRROR" },
+            { text: "What has a head and a tail that will never meet, has no legs, and can never walk?", answer: "COIN" },
+            { text: "The more of me you take, the more you leave behind. What am I?", answer: "FOOTSTEPS" },
+            { text: "Forward I am heavy, but backward I am NOT. What am I?", answer: "TON" },
+            { text: "I have two hands but no arms. I move all day but stay in one place. What am I?", answer: "CLOCK" },
+            { text: "I follow you everywhere in the light, but vanish completely in the dark. What am I?", answer: "SHADOW" },
+            { text: "Feed me and I grow, give me water and I die. What am I?", answer: "FIRE" },
+            { text: "I have cities without houses, mountains without trees, and oceans without water. What am I?", answer: "MAP" },
+            { text: "I always point the true way, yet never take a single step myself. What am I?", answer: "COMPASS" },
+            { text: "If you have me, you want to share me. If you share me, you haven't got me. What am I?", answer: "SECRET" },
+            { text: "The more of me there is, the less you see. What am I?", answer: "DARKNESS" }
         ];
 
         const riddle = config.riddle || riddles[Math.floor(Math.random() * riddles.length)];
 
         return {
             type: 'RIDDLE',
+            answer: riddle.answer,
             riddleData: {
                 text: riddle.text,
-                answer: riddle.answer
+                answer: riddle.answer,
+                instruction: "SOLVE THE RIDDLE. ENTER THE SINGLE-WORD ANSWER ON THE CONSOLE."
             }
         };
     }
@@ -1073,28 +1114,32 @@ class PuzzleFactory {
 
     async generateMirrorPuzzle(config) {
         const tasks = [
-            "READ BETWEEN THE LINES",
-            "REFLECTION IS KEY",
-            "LOOK IN THE MIRROR",
-            "ACCESS GRANTED NOW",
-            "TURN IT AROUND"
+            { text: ".TCELFER SI EDOC EHT", answer: "REFLECT" },
+            { text: ".RETNE SI SSAP EHT", answer: "ENTER" },
+            { text: ".AMGIEN SI LANZIS EHT", answer: "ENIGMA" },
+            { text: ".ROTCVE SI YEK EHT", answer: "VECTOR" },
+            { text: ".SHCINAV ECNALAB EHT", answer: "VANISH" },
+            { text: ".HPARAP SI LAES EHT", answer: "PHARAOH" },
+            { text: ".TLAUV SI EDOC TEKCOS", answer: "VAULT" },
+            { text: ".REHPIC SI DROW SSAP", answer: "CIPHER" }
         ];
-        const text = config.text || tasks[Math.floor(Math.random() * tasks.length)];
-        const answer = config.answer || text.replace(/\s/g, '');
+        const task = config.task || tasks[Math.floor(Math.random() * tasks.length)];
+        const text = config.text || task.text;
+        const answer = (config.answer || task.answer).toUpperCase();
 
         return {
             type: 'MIRROR',
             answer: answer,
             mirrorData: {
                 text: text,
-                instruction: "OBJECTS IN MIRROR ARE CLOSER THAN THEY APPEAR"
+                instruction: "MIRROR REFLECTION: HOLD UP TO A MIRROR TO READ THE CLASSIFIED CODEWORD."
             }
         };
     }
 
     async generateBrailleMorsePuzzle(config) {
         const type = Math.random() > 0.5 ? 'BRAILLE' : 'MORSE';
-        const words = ["SIGNAL", "TOUCH", "BLIND", "DOTS", "DASH", "CODE", "BEEP"];
+        const words = ["SIGNAL", "CIPHER", "SHADOW", "BEACON", "VECTOR", "FLIGHT", "SECRET", "ENIGMA", "VAULT"];
         const answer = (config.answer || words[Math.floor(Math.random() * words.length)]).toUpperCase();
 
         const morseMap = {
@@ -1115,10 +1160,14 @@ class PuzzleFactory {
 
         let encoded = "";
         if (type === 'MORSE') {
-            encoded = answer.split('').map(c => morseMap[c] || c).join('   '); // Triple space for char sep
+            encoded = answer.split('').map(c => morseMap[c] || c).join('   ');
         } else {
             encoded = answer.split('').map(c => brailleMap[c] || c).join(' ');
         }
+
+        const keyHint = type === 'MORSE'
+            ? 'MORSE KEY: A=.- B=-... C=-.-. D=-.. E=. F=..-. S=... T=- O=---'
+            : 'BRAILLE KEY: A=⠁ B=⠃ C=⠉ D=⠙ E=⠑ F=⠋ G=⠛ H=⠓ I=⠊ J=⠚';
 
         return {
             type: 'TACTILE',
@@ -1126,8 +1175,8 @@ class PuzzleFactory {
             tactileData: {
                 subType: type,
                 encoded: encoded,
-                key: type === 'MORSE' ? 'A=.- B=-... (Morse)' : 'A=⠁ B=⠃ (Braille)', // Simplified key hint
-                instruction: `DECODE THE ${type}`
+                key: keyHint,
+                instruction: `TACTILE CODE: DECODE THE ${type} CHARACTERS INTO THE CODEWORD.`
             }
         };
     }
@@ -1136,7 +1185,7 @@ class PuzzleFactory {
     // --- BATCH B GENERATORS ---
 
     async generateNonogramPuzzle(config) {
-        // Predefined 10x10 shapes (0=empty, 1=filled)
+        // High quality predefined 10x10 binary shapes
         const shapes = {
             'KEY': [
                 [0, 0, 0, 1, 1, 1, 1, 0, 0, 0],
@@ -1150,23 +1199,71 @@ class PuzzleFactory {
                 [0, 0, 0, 1, 1, 1, 1, 0, 0, 0],
                 [0, 0, 0, 0, 1, 1, 0, 0, 0, 0]
             ],
-            'BOX': [
+            'SWORD': [
+                [0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                [0, 0, 1, 1, 1, 1, 1, 1, 0, 0],
+                [0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                [0, 0, 0, 1, 1, 1, 1, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            ],
+            'CROWN': [
+                [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                [1, 0, 0, 0, 1, 0, 0, 0, 1, 0],
+                [1, 1, 0, 1, 1, 1, 0, 1, 1, 0],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+                [0, 1, 1, 1, 1, 1, 1, 1, 0, 0],
+                [0, 1, 1, 1, 1, 1, 1, 1, 0, 0],
+                [0, 1, 0, 1, 0, 1, 0, 1, 0, 0],
+                [0, 1, 1, 1, 1, 1, 1, 1, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            ],
+            'SHIELD': [
                 [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-                [1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-                [1, 0, 0, 1, 1, 1, 1, 0, 0, 1],
-                [1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
-                [1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
-                [1, 0, 0, 1, 1, 1, 1, 0, 0, 1],
-                [1, 0, 0, 0, 0, 0, 0, 0, 1, 1],
-                [1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-                [1, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 0, 0, 1, 1, 0, 0, 1, 1],
+                [1, 1, 0, 0, 1, 1, 0, 0, 1, 1],
+                [0, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+                [0, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+                [0, 0, 1, 1, 1, 1, 1, 1, 0, 0],
+                [0, 0, 0, 1, 1, 1, 1, 0, 0, 0],
+                [0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            ],
+            'HEART': [
+                [0, 1, 1, 0, 0, 0, 0, 1, 1, 0],
+                [1, 1, 1, 1, 0, 0, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [0, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+                [0, 0, 1, 1, 1, 1, 1, 1, 0, 0],
+                [0, 0, 0, 1, 1, 1, 1, 0, 0, 0],
+                [0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            ],
+            'SKULL': [
+                [0, 0, 1, 1, 1, 1, 1, 1, 0, 0],
+                [0, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+                [1, 1, 0, 1, 1, 1, 1, 0, 1, 1],
+                [1, 1, 0, 1, 1, 1, 1, 0, 1, 1],
+                [1, 1, 1, 1, 0, 0, 1, 1, 1, 1],
+                [0, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+                [0, 0, 1, 0, 1, 1, 0, 1, 0, 0],
+                [0, 0, 1, 1, 1, 1, 1, 1, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
             ]
         };
 
         const keys = Object.keys(shapes);
-        const answer = config.answer || keys[Math.floor(Math.random() * keys.length)];
-        const grid = shapes[config.answer || answer] || shapes['KEY']; // Fallback
+        const answer = (config.answer || keys[Math.floor(Math.random() * keys.length)]).toUpperCase();
+        const grid = shapes[answer] || shapes['KEY'];
 
         // Calculate Row Clues
         const rowClues = grid.map(row => {
@@ -1436,47 +1533,14 @@ class PuzzleFactory {
     // --- BATCH D GENERATORS (PHYSICAL) ---
 
     async generateScytalePuzzle(config) {
-        // SCYTALE: Wrap text around a cylinder.
-        // We simulate a strip of paper.
-        // If diameter = D, circumference = C.
-        // Letters are printed at interval C.
-        // Or simpler: Vertical strip. Read every Nth letter.
-
-        const phrase = config.phrase || "THE ANSWER IS";
-        const answer = config.answer || "CYLINDER";
-
-        // Strip width (simulated circumference)
-        const diameter = 4; // letters width
-
-        // Construct the strip text
-        // Row 1: T . . . H . . . E . . .
-        // Actually, Scytale simply writes across the wrapped strip.
-        // So when unwrapped, the letters are offset by the circumference.
-
-        const plainText = (phrase + " " + answer).toUpperCase().replace(/[^A-Z]/g, '');
-        // Pad to ensure full rows
+        const words = ["CYLINDER", "SCYTALE", "VECTOR", "ESCAPE", "PORTAL", "CIPHER"];
+        const answer = (config.answer || words[Math.floor(Math.random() * words.length)]).toUpperCase();
+        const diameter = 4;
+        const phrase = "CODE IS " + answer;
+        const plainText = phrase.replace(/[^A-Z]/g, '');
         const rows = Math.ceil(plainText.length / diameter);
         const totalLen = rows * diameter;
         const paddedText = plainText.padEnd(totalLen, 'X');
-
-        // Transpose: to simulate the "unwrapped" strip that looks scrambled until wrapped.
-        // Standard Scytale: Write in cols, read in rows (or vice versa).
-
-        // We want the user to cut a strip and wrap it.
-        // If they wrap it around a pencil (small diameter? we can provide a guide?)
-        // Let's provide a visible "guide" on the receipt.
-        // Actually, let's just do the "Read every Nth letter" logic visually.
-
-        let strip = "";
-        // Transpose logic
-        // Original: "THISISATEST" (Dia 3)
-        // Wrapped:
-        // T H I
-        // S I S
-        // A T E
-        // S T X
-        //
-        // Unwrapped Strip (read column by column): TSAS HITT ISEX
 
         let unwrapped = "";
         for (let c = 0; c < diameter; c++) {
@@ -1492,69 +1556,40 @@ class PuzzleFactory {
             scytaleData: {
                 strip: unwrapped,
                 diameter: diameter,
-                instruction: `CUT STRIP. WRAP AROUND ROD (DIA ${diameter}).`
+                instruction: `TACTILE STRIP: CUT OUT STRIP ALONG DASHED LINES. WRAP SPIRALLY AROUND A STANDARD PENCIL (DIAMETER ${diameter}) TO ALIGN THE LETTERS.`
             }
         };
     }
 
     async generateTransparencyPuzzle(config) {
-        // TRANSPARENCY: Two layers overlay to form text.
-        // Layer 1: Bottom half of letters? Or Checkboard?
-        // Simple pixel font overlay.
-
-        // Let's rely on the Renderer to do the heavy lifting of generated images?
-        // The generator just needs to provide the text and the split logic?
-        // Or simply: 
-        // Layer A: Pixels at (x,y) if (x+y)%2==0
-        // Layer B: Pixels at (x,y) if (x+y)%2==1
-        // Wait, that just makes a solid block if overlaid.
-
-        // Better: 
-        // Message is "CODE".
-        // Layer A has 50% of the pixels of "CODE".
-        // Layer B has the other 50%.
-        // Plus some noise in both?
-
-        const answer = (config.answer || "OVERLAY").toUpperCase();
-
-        // We will pass the text to the renderer, which will use a canvas to draw 
-        // the text and split the pixels.
+        const words = ["OVERLAY", "SHADOW", "FILTER", "MATRIX", "CIPHER", "PORTAL", "LOCKED"];
+        const answer = (config.answer || words[Math.floor(Math.random() * words.length)]).toUpperCase();
 
         return {
             type: 'TRANSPARENCY',
             answer: answer,
             transparencyData: {
                 text: answer,
-                instruction: "CUT BOTH. STACK TO READ."
+                instruction: "TACTILE CUTOUT: CUT OUT BOTH PANELS. OVERLAY THEM TOGETHER AGAINST A LIGHT TO REVEAL THE HIDDEN WORD."
             }
         };
     }
 
     async generateEdgeMatchPuzzle(config) {
-        // EDGE MATCH: 3x3 Grid of Tiles.
-        // Center of each edge has a symbol (half symbol).
-        // Must match adjacent headers.
-
-        // Simplified: 
-        // 9 Tiles. Central 3x3 arrangement.
-        // We generate the solved 3x3 grid first.
-
-        const symbols = ['O', 'X', '+', '-', '*', '#'];
-
-        // Generate a 3x3 grid of TILES.
-        // Each Tile has [Top, Right, Bottom, Left] symbols.
-        // Interior edges must match. Exterior edges are random/blank.
+        // High quality edge matching puzzle with tactile cutouts
+        const symbols = ['▲', '■', '●', '★', '◆', '✦'];
+        const possibleAnswers = ["KEY", "SPY", "RUN", "MAP", "GEM", "FOX", "HEX", "ACE", "PIN", "BOX"];
+        const answer = (config.answer || possibleAnswers[Math.floor(Math.random() * possibleAnswers.length)]).toUpperCase();
 
         const grid = [];
         for (let r = 0; r < 3; r++) {
             grid[r] = [];
             for (let c = 0; c < 3; c++) {
-                grid[r][c] = { t: null, r: null, b: null, l: null, id: r * 3 + c };
+                grid[r][c] = { t: null, r: null, b: null, l: null, letter: '', id: r * 3 + c };
             }
         }
 
-        // Define matches
-        // Vertical edges (Row 0-1, 1-2)
+        // Vertical matches
         for (let r = 0; r < 2; r++) {
             for (let c = 0; c < 3; c++) {
                 const sym = symbols[Math.floor(Math.random() * symbols.length)];
@@ -1562,7 +1597,7 @@ class PuzzleFactory {
                 grid[r + 1][c].t = sym;
             }
         }
-        // Horizontal edges (Col 0-1, 1-2)
+        // Horizontal matches
         for (let r = 0; r < 3; r++) {
             for (let c = 0; c < 2; c++) {
                 const sym = symbols[Math.floor(Math.random() * symbols.length)];
@@ -1571,7 +1606,7 @@ class PuzzleFactory {
             }
         }
 
-        // Fill exterior with random
+        // Fill exterior
         for (let r = 0; r < 3; r++) {
             for (let c = 0; c < 3; c++) {
                 if (!grid[r][c].t) grid[r][c].t = symbols[Math.floor(Math.random() * symbols.length)];
@@ -1581,42 +1616,31 @@ class PuzzleFactory {
             }
         }
 
-        // ANSWER mechanism:
-        // The center tile (1,1) is the "Core".
-        // Or maybe the specific symbols at the center intersection (corners of tiles)?
-        // Let's say Answer is the ID of the center tile? Too easy.
-        // Let's say Answer is the sequence of symbols in the middle row?
+        // Set letters: middle row (r=1) spells the 3-letter answer
+        grid[1][0].letter = answer[0];
+        grid[1][1].letter = answer[1];
+        grid[1][2].letter = answer[2];
 
-        // Let's assign a LETTER to the CENTER of each tile.
-        // Solved grid reads: 
-        // A B C
-        // D E F
-        // G H I
-        // Answer = "DEF" (Middle Row)? or "AEI" (Diagonal)?
+        // Filler letters for top and bottom rows
+        const fillers = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+        let fIdx = 0;
+        for (let c = 0; c < 3; c++) {
+            grid[0][c].letter = fillers[fIdx++];
+            grid[2][c].letter = fillers[fIdx++];
+        }
 
-        const possibleAnswers = ["PATH", "CORE", "FIND", "GRID", "TILE", "LOCK"];
-        const finalAnswer = possibleAnswers[Math.floor(Math.random() * possibleAnswers.length)];
-        // Padding if answer < 9 chars?
-        // Let's just put the answer in the middle row.
-
-        // Flatten list and shuffle
         const tiles = [];
         grid.forEach(row => row.forEach(tile => tiles.push(tile)));
 
-        // Shuffle logic would be here for the player, but we render them in a shuffled layout?
-        // Or render them cut-out ready?
-        // We'll render them in a 3x3 grid on paper but "scrambled" positions?
-        // Or just render them in a list 1..9 and ask user to cut and assemble.
-
-        // Let's shuffle the tiles array for rendering.
+        // Scramble tiles for player
         const shuffledTiles = [...tiles].sort(() => Math.random() - 0.5);
 
         return {
             type: 'EDGE_MATCH',
-            answer: "MATCH", // Placeholder
+            answer: answer,
             edgeMatchData: {
                 tiles: shuffledTiles,
-                instruction: "CUT & ASSEMBLE 3x3. MATCH SYMBOLS."
+                instruction: "TACTILE CUTOUT: CUT OUT ALL 9 TILES. ASSEMBLE 3x3 SO ALL TOUCHING EDGES MATCH. READ THE 3-LETTER CODE IN THE CENTER ROW."
             }
         };
     }

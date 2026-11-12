@@ -1,9 +1,14 @@
 {
     "startupText": [
-        "ACTIVATING SCRIBE PROTOCOL...",
-        "TRANSLATING HIEROGLYPHS...",
-        "ARCHIVES UNLOCKED."
+        "ACTIVATING EXPEDITION TELEMETRY...",
+        "DECIPHERING HIEROGLYPHIC SEALS...",
+        "BURIAL VAULT CHAMBER UNLOCKED."
     ],
-    "gameTitle": "ARCHAEOLOGY DATABASE",
-    "promptSymbol": ">>"
+    "gameTitle": "ANCIENT EGYPTIAN TOMB",
+    "promptSymbol": "TOMB>>",
+    "themeId": "pyramid",
+    "themeName": "Ancient Egyptian Tomb",
+    "themeTagline": "Break the Pharaoh's eternal curse and escape the labyrinthine chambers of Anubis.",
+    "themeColor": "#e6b800",
+    "badge": "ARCHAEOLOGY"
 }

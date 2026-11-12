@@ -1,388 +1,918 @@
-console.log("Renderer loaded");
+// ========================================================
+// ESCAPE ROOM TACTILE CONSOLE - TOUCH & AUDIO CONTROLLER
+// ========================================================
 
-const logContainer = document.getElementById('log-container');
-const timerElement = document.getElementById('timer');
-let inputBuffer = '';
-let isScannerInput = false;
-let lastKeyTime = Date.now();
-let inputTimer = null;
-let isLocked = false;
+console.log("Tactile Console Renderer Loaded");
 
-// Timer State
-let gameStartTime = null;
-let timerInterval = null;
-let timerPenaltyMs = 0; // Accumulated penalty from hints
-
-// Thresholds
-const SCANNER_CHAR_INTERVAL = 60;
-const SUBMIT_WAIT_TIME = 500;
-
-// Audio Controller
-const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-const sounds = {
-    type: new Audio('assets/audio/type.wav'),
-    success: new Audio('assets/audio/success.wav'),
-    error: new Audio('assets/audio/error.wav'),
-    print: new Audio('assets/audio/print.wav')
+// Safe API bridge fallback (for testing in standalone browser or Electron)
+const api = window.api || {
+    getTheme: async (name) => ({
+        name: name || 'matrix',
+        path: `themes/${name || 'matrix'}/style.css`,
+        config: {
+            gameTitle: 'MATRIX CYBER HEIST',
+            themeName: 'Matrix Cyber Heist',
+            themeColor: '#00ff66',
+            badge: 'CYBERPUNK',
+            startupText: ['SYSTEM ONLINE.', 'UPLINK SECURED.']
+        }
+    }),
+    setTheme: async (name) => ({ name, path: `themes/${name}/style.css`, config: {} }),
+    getThemesList: async () => [
+        {
+            id: 'matrix',
+            title: 'Matrix Cyber Heist',
+            subtitle: 'Cyberpunk Mainframe Infiltration',
+            badge: 'CYBERPUNK',
+            icon: '💻',
+            color: '#00ff66',
+            desc: 'Bypass corporate digital ICE, crack cryptographic databanks, and extract data before total lockdown.'
+        },
+        {
+            id: 'pyramid',
+            title: 'Ancient Egyptian Tomb',
+            subtitle: 'Curse of Anubis Archaeology',
+            badge: 'ARCHAEOLOGY',
+            icon: '🏺',
+            color: '#e6b800',
+            desc: 'Unravel the Pharaoh\'s curse, translate ancient hieroglyphs, and escape stone chambers before the sands collapse.'
+        },
+        {
+            id: 'agent',
+            title: 'Secret Agent',
+            subtitle: 'Classified MI6 Blackout Mission',
+            badge: 'ESPIONAGE',
+            icon: '🕵️',
+            color: '#00d4ff',
+            desc: 'Infiltrate the missile bunker, decode intercepted satellite transmissions, and disarm the weapon.'
+        }
+    ],
+    getMenu: async () => ["SELECT MISSION LENGTH", "[5] SHORT ~25m", "[10] MEDIUM ~50m"],
+    submitCode: async (code) => ({ success: true, message: `ACCEPTED: ${code}` }),
+    startGame: async (opt) => ({ success: true, stage: 1, totalStages: opt.count || 5, startTime: Date.now() }),
+    requestHint: async (idx) => ({ success: true, isHint: true, hintNumber: idx || 1, clue: "Examine the receipt markings carefully.", penaltyMs: 60000 }),
+    reprintCurrent: async () => ({ success: true, message: "REPRINTING TASK RECEIPT..." }),
+    printAnswerSheet: async () => ({ success: true, isAnswerSheet: true, message: "ANSWER SHEET SENT TO PRINTER." }),
+    testPrint: async () => true,
+    getGameStatus: async () => ({ mode: 'CONFIG' })
 };
 
-// Pre-load/Volume Adjust
-Object.values(sounds).forEach(s => s.volume = 0.5);
-
-async function initTheme() {
-    try {
-        const theme = await window.api.getTheme();
-        console.log("Loading theme:", theme.name);
-
-        // Inject CSS
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = theme.path;
-        document.head.appendChild(link);
-
-        // Update Title if available
-        if (theme.config.gameTitle) {
-            document.title = theme.config.gameTitle;
-            const header = document.querySelector('.header div:first-child');
-            if (header) header.textContent = theme.config.gameTitle;
-        }
-
-        // Return config for use elsewhere
-        return theme.config;
-    } catch (err) {
-        console.error("Theme Load Error:", err);
-        return { startupText: ["SYSTEM DEFAULT LOADED."] };
+// ========================================================
+// SYNTHESIZED PROCEDURAL AUDIO ENGINE (Web Audio API)
+// ========================================================
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.isMuted = false;
+        this.volume = 0.6;
     }
-}
 
-function playSound(name) {
-    if (sounds[name]) {
-        // Clone for overlapping sounds (esp typing)
-        if (name === 'type') {
-            const clone = sounds[name].cloneNode();
-            clone.volume = 0.2; // Quieter typing
-            clone.play().catch(e => { }); // Ignore interaction errors
-        } else {
-            sounds[name].currentTime = 0;
-            sounds[name].play().catch(e => { });
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+                this.ctx = new AudioCtx();
+            }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
         }
     }
-}
 
-// Initial Prompt
-initTheme().then(async (themeConfig) => {
-    startTimer(); // Initialize timer display
-
-    // Play startup sequence
-    if (themeConfig.startupText && Array.isArray(themeConfig.startupText)) {
-        for (const line of themeConfig.startupText) {
-            await typeWriter(line, "system-msg");
-            await new Promise(r => setTimeout(r, 500));
-        }
-        await addSeparator();
+    toggleMute() {
+        this.isMuted = !this.isMuted;
+        return this.isMuted;
     }
 
-    // Display game selection menu in console
-    await displayMenu();
+    play(name) {
+        if (this.isMuted) return;
+        this.init();
+        if (!this.ctx) return;
 
-    // Create input line AFTER all startup content is displayed
-    createInputLine();
-});
-
-// Display menu lines in console with styled formatting
-async function displayMenu() {
-    try {
-        const menuLines = await window.api.getMenu();
-        for (const line of menuLines) {
-            await typeWriter(line, "menu-line", 5);
-            await new Promise(r => setTimeout(r, 50));
-        }
-        await addSeparator();
-    } catch (err) {
-        console.error("Menu load error:", err);
-    }
-}
-
-// Display multi-line response (for HELP, STATUS, etc.)
-async function displayLines(lines, className = "system-msg") {
-    for (const line of lines) {
-        await typeWriter(line, className, 5);
-        await new Promise(r => setTimeout(r, 30));
-    }
-}
-
-function startTimer() {
-    // Clear existing if any
-    if (timerInterval) clearInterval(timerInterval);
-
-    timerInterval = setInterval(() => {
-        if (gameStartTime) {
-            // Include penalty in elapsed time calculation
-            const diff = (Date.now() - gameStartTime) + timerPenaltyMs;
-            const minutes = Math.floor(diff / 60000);
-            const seconds = Math.floor((diff % 60000) / 1000);
-            const ms = Math.floor((diff % 1000) / 10); // Tens of ms
-            timerElement.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}:${ms.toString().padStart(2, '0')}`;
-        } else {
-            timerElement.textContent = "00:00:00";
-        }
-    }, 50); // High refresh rate for cool effect
-}
-
-// Function to add hint penalty (called when hint result received)
-function addHintPenalty(penaltyMs) {
-    timerPenaltyMs += penaltyMs;
-    console.log(`Hint penalty added: +${penaltyMs / 1000}s. Total penalty: ${timerPenaltyMs / 1000}s`);
-}
-
-function createInputLine() {
-    const line = document.createElement('div');
-    line.className = 'log-entry input-line';
-    line.innerHTML = '> <span id="current-input" class="input-content"></span><span id="cursor" class="cursor blinking"></span>';
-    logContainer.appendChild(line);
-    scrollToBottom();
-}
-
-function updateInputDisplay() {
-    const inputSpan = document.getElementById('current-input');
-    if (inputSpan) {
-        inputSpan.textContent = inputBuffer;
-    }
-    scrollToBottom();
-}
-
-function lockInput() {
-    isLocked = true;
-    const cursor = document.getElementById('cursor');
-    if (cursor) cursor.remove();
-
-    const inputSpan = document.getElementById('current-input');
-    if (inputSpan) inputSpan.removeAttribute('id');
-}
-
-function scrollToBottom() {
-    logContainer.scrollTop = logContainer.scrollHeight;
-}
-
-async function typeWriter(text, className = 'system-msg', speed = 30) {
-    const entry = document.createElement('div');
-    entry.className = `log-entry ${className}`;
-    logContainer.appendChild(entry);
-
-    for (let i = 0; i < text.length; i++) {
-        entry.textContent += text.charAt(i);
-        scrollToBottom();
-        playSound('type'); // Audio feedback
-        await new Promise(r => setTimeout(r, speed));
-    }
-}
-
-async function addSeparator() {
-    const sep = document.createElement('div');
-    sep.className = 'log-entry separator';
-    sep.textContent = '----------------------------------------';
-    logContainer.appendChild(sep);
-    scrollToBottom();
-    await new Promise(r => setTimeout(r, 100));
-}
-
-// Global Listener
-window.addEventListener('keydown', async (e) => {
-    if (isLocked) return;
-
-    // Interaction to unlock audio context if needed
-    if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-    }
-
-    if (e.ctrlKey && e.key.toLowerCase() === 'p') {
-        lockInput();
-        await typeWriter("INITIALIZING DIAGNOSTIC PRINT...", "system-msg");
         try {
-            const success = await window.api.testPrint();
-            await typeWriter(success ? "PRINT SUCCESSFUL." : "PRINT FAILED.", success ? "system-msg" : "error-msg");
-        } catch (err) {
-            console.error(err);
-        }
-        await addSeparator();
-        inputBuffer = "";
-        createInputLine();
-        isLocked = false;
-        return;
-    }
-
-    if (e.ctrlKey || e.altKey || e.metaKey) return;
-
-    const currentTime = Date.now();
-    const timeDiff = currentTime - lastKeyTime;
-
-    if (inputTimer) clearTimeout(inputTimer);
-
-    if (e.key === 'Enter') {
-        if (inputBuffer.length > 0) {
-            lockInput();
-            processInput(inputBuffer, isScannerInput);
-            inputBuffer = '';
-            isScannerInput = false;
-        }
-    } else if (e.key === 'Backspace') {
-        inputBuffer = inputBuffer.slice(0, -1);
-        updateInputDisplay();
-        playSound('type');
-    } else if (e.key.length === 1) {
-        // Scanner Detection
-        if (inputBuffer.length > 0 && timeDiff < SCANNER_CHAR_INTERVAL) {
-            isScannerInput = true;
-        } else if (inputBuffer.length === 0) {
-            isScannerInput = false;
-        }
-
-        inputBuffer += e.key;
-        updateInputDisplay();
-        if (!isScannerInput) playSound('type');
-
-        // Auto-submit scan
-        if (isScannerInput) {
-            inputTimer = setTimeout(() => {
-                if (inputBuffer.length > 0 && !isLocked) {
-                    lockInput();
-                    processInput(inputBuffer, true);
-                    inputBuffer = '';
-                    isScannerInput = false;
-                }
-            }, SUBMIT_WAIT_TIME);
+            const now = this.ctx.currentTime;
+            switch (name) {
+                case 'click':
+                case 'type':
+                    this.playKeyClick(now);
+                    break;
+                case 'submit':
+                    this.playSubmitPulse(now);
+                    break;
+                case 'success':
+                    this.playSuccessFanfare(now);
+                    break;
+                case 'error':
+                    this.playErrorBuzzer(now);
+                    break;
+                case 'penalty':
+                    this.playPenaltySiren(now);
+                    break;
+                case 'print':
+                    this.playPrintChatter(now);
+                    break;
+                case 'launch':
+                    this.playMissionLaunch(now);
+                    break;
+            }
+        } catch (e) {
+            console.warn("Audio playback issue:", e);
         }
     }
 
-    lastKeyTime = currentTime;
-});
+    playKeyClick(t) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(600, t);
+        osc.frequency.exponentialRampToValueAtTime(150, t + 0.035);
 
-let activeOscillator = null;
+        gain.gain.setValueAtTime(0.25 * this.volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
 
-function playTone(freq, type = 'sine') {
-    if (activeOscillator) {
-        activeOscillator.stop();
-        activeOscillator = null;
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.035);
     }
 
-    // Create new oscillator
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+    playSubmitPulse(t) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(180, t);
+        osc.frequency.exponentialRampToValueAtTime(60, t + 0.12);
 
-    osc.type = type;
-    osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.4 * this.volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
 
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.12);
+    }
 
-    osc.start();
+    playSuccessFanfare(t) {
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const start = t + idx * 0.08;
 
-    // Fade in/out to avoid popping
-    gain.gain.setValueAtTime(0, audioCtx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.1);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, start);
 
-    activeOscillator = osc;
-    activeOscillator.gainNode = gain;
+            gain.gain.setValueAtTime(0.35 * this.volume, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.28);
+        });
+    }
+
+    playErrorBuzzer(t) {
+        [130, 195].forEach(freq => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, t);
+
+            gain.gain.setValueAtTime(0.3 * this.volume, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.25);
+        });
+    }
+
+    playPenaltySiren(t) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(800, t);
+        osc.frequency.exponentialRampToValueAtTime(350, t + 0.35);
+
+        gain.gain.setValueAtTime(0.45 * this.volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.38);
+    }
+
+    playPrintChatter(t) {
+        for (let i = 0; i < 6; i++) {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const start = t + i * 0.06;
+
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(1400 + (i % 2) * 400, start);
+
+            gain.gain.setValueAtTime(0.18 * this.volume, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.035);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.035);
+        }
+    }
+
+    playMissionLaunch(t) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, t);
+        osc.frequency.exponentialRampToValueAtTime(880, t + 0.45);
+
+        gain.gain.setValueAtTime(0.4 * this.volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.5);
+    }
 }
 
-function stopTone() {
-    if (activeOscillator) {
-        const gain = activeOscillator.gainNode;
-        gain.gain.setValueAtTime(gain.gain.value, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
-        activeOscillator.stop(audioCtx.currentTime + 0.5);
-        activeOscillator = null;
+const soundEngine = new SoundEngine();
+
+// ========================================================
+// STATE MANAGEMENT
+// ========================================================
+const state = {
+    mode: 'CONFIG', // 'CONFIG' or 'PLAYING'
+    selectedTheme: 'matrix',
+    selectedLength: 5,
+    themesList: [],
+    inputBuffer: '',
+    isLocked: false,
+    gameStartTime: null,
+    timerPenaltyMs: 0,
+    timerInterval: null,
+    currentStage: 1,
+    totalStages: 5,
+    activeTaskId: '',
+    activePuzzleType: '',
+    hintsUsedForCurrent: 0,
+    maxHintsPerPuzzle: 2,
+    unlockedHints: [],
+    isScannerInput: false,
+    lastKeyTime: Date.now(),
+    scannerTimer: null
+};
+
+// ========================================================
+// DOM REFERENCES
+// ========================================================
+const dom = {
+    // HUD
+    themeIcon: document.getElementById('hud-theme-icon'),
+    hudBadge: document.getElementById('hud-badge'),
+    hudTitle: document.getElementById('hud-title'),
+    timerDisplay: document.getElementById('timer-display'),
+    penaltyBadge: document.getElementById('penalty-badge'),
+    btnAudioToggle: document.getElementById('btn-audio-toggle'),
+    audioIcon: document.getElementById('audio-icon'),
+    btnHintDrawer: document.getElementById('btn-hint-drawer'),
+    hintCounterBadge: document.getElementById('hint-counter-badge'),
+    btnSupervisor: document.getElementById('btn-supervisor'),
+
+    // Views
+    viewLaunchPicker: document.getElementById('view-launch-picker'),
+    viewActiveConsole: document.getElementById('view-active-console'),
+
+    // Picker
+    themeCardsGrid: document.getElementById('theme-cards-grid'),
+    lengthCardsGrid: document.getElementById('length-cards-grid'),
+    btnStartGame: document.getElementById('btn-start-game'),
+
+    // Active Console
+    panelStageBadge: document.getElementById('panel-stage-badge'),
+    progressBarFill: document.getElementById('progress-bar-fill'),
+    logContainer: document.getElementById('log-container'),
+    btnReprintReceipt: document.getElementById('btn-reprint-receipt'),
+    activeTaskPill: document.getElementById('active-task-pill'),
+    codeDisplayText: document.getElementById('code-display-text'),
+    codeStatusMsg: document.getElementById('code-status-msg'),
+
+    // Tabs & Decks
+    tabNumeric: document.getElementById('tab-numeric'),
+    tabAlphabet: document.getElementById('tab-alphabet'),
+    deckNumeric: document.getElementById('deck-numeric'),
+    deckAlphabet: document.getElementById('deck-alphabet'),
+
+    // Hint Drawer
+    drawerBackdrop: document.getElementById('drawer-backdrop'),
+    hintDrawer: document.getElementById('hint-drawer'),
+    btnCloseDrawer: document.getElementById('btn-close-drawer'),
+    hintCard1: document.getElementById('hint-card-1'),
+    hint1Status: document.getElementById('hint-1-status'),
+    hint1Content: document.getElementById('hint-1-content'),
+    btnUnlockHint1: document.getElementById('btn-unlock-hint-1'),
+    hintCard2: document.getElementById('hint-card-2'),
+    hint2Status: document.getElementById('hint-2-status'),
+    hint2Content: document.getElementById('hint-2-content'),
+    btnUnlockHint2: document.getElementById('btn-unlock-hint-2'),
+
+    // Supervisor Modal
+    supervisorModal: document.getElementById('supervisor-modal'),
+    btnCloseSupervisor: document.getElementById('btn-close-supervisor'),
+    btnSupAnswers: document.getElementById('btn-sup-answers'),
+    btnSupTestprint: document.getElementById('btn-sup-testprint'),
+    btnSupTheme: document.getElementById('btn-sup-theme'),
+
+    // Penalty Overlay
+    penaltyOverlay: document.getElementById('penalty-flash-overlay')
+};
+
+// ========================================================
+// THEME SWITCHER & INITIALIZATION
+// ========================================================
+async function initThemes() {
+    try {
+        state.themesList = await api.getThemesList();
+        renderThemeCards();
+
+        const current = await api.getTheme();
+        if (current && current.name) {
+            applyTheme(current.name, current.config);
+        } else {
+            applyTheme('matrix');
+        }
+    } catch (e) {
+        console.error("Theme initialization error:", e);
     }
 }
 
-async function processInput(code, isScan) {
-    isLocked = true;
+function renderThemeCards() {
+    dom.themeCardsGrid.innerHTML = '';
+    state.themesList.forEach(t => {
+        const card = document.createElement('div');
+        card.className = `theme-card ${t.id === state.selectedTheme ? 'active' : ''}`;
+        card.style.setProperty('--card-color', t.color);
+        card.dataset.themeId = t.id;
 
-    await new Promise(r => setTimeout(r, 300));
+        card.innerHTML = `
+            <div class="theme-card-badge">${t.badge}</div>
+            <div class="theme-card-icon">${t.icon}</div>
+            <h3 class="theme-card-title">${t.title}</h3>
+            <div class="theme-card-sub">${t.subtitle}</div>
+            <p class="theme-card-desc">${t.desc}</p>
+        `;
 
-    if (isScan) {
-        await typeWriter("SCAN DETECTED. PROCESSING...", "scanned-msg", 10);
-    } else {
-        await typeWriter("VALIDATING INPUT...", "system-msg", 20);
-    }
+        card.addEventListener('click', () => {
+            soundEngine.play('click');
+            selectTheme(t.id);
+        });
+
+        dom.themeCardsGrid.appendChild(card);
+    });
+}
+
+async function selectTheme(themeId) {
+    state.selectedTheme = themeId;
+    document.querySelectorAll('.theme-card').forEach(c => {
+        c.classList.toggle('active', c.dataset.themeId === themeId);
+    });
 
     try {
-        const result = await window.api.submitCode(code);
+        const res = await api.setTheme(themeId);
+        applyTheme(themeId, res.config);
+    } catch (e) {
+        console.warn("Theme set error:", e);
+        applyTheme(themeId);
+    }
+}
 
-        // Sync Timer
+function applyTheme(themeId, config = {}) {
+    state.selectedTheme = themeId;
+
+    // Switch CSS file
+    const themeLink = document.getElementById('theme-stylesheet');
+    if (themeLink) {
+        themeLink.href = `themes/${themeId}/style.css`;
+    }
+
+    // Match Theme Details
+    const meta = state.themesList.find(t => t.id === themeId) || {
+        icon: themeId === 'pyramid' ? '🏺' : (themeId === 'agent' ? '🕵️' : '💻'),
+        badge: themeId === 'pyramid' ? 'ARCHAEOLOGY' : (themeId === 'agent' ? 'ESPIONAGE' : 'CYBERPUNK'),
+        title: config.gameTitle || (themeId === 'pyramid' ? 'ANCIENT EGYPTIAN TOMB' : (themeId === 'agent' ? 'SECRET AGENT' : 'MATRIX CYBER HEIST'))
+    };
+
+    dom.themeIcon.textContent = meta.icon;
+    dom.hudBadge.textContent = meta.badge;
+    dom.hudTitle.textContent = config.gameTitle || meta.title;
+    document.title = config.gameTitle || meta.title;
+}
+
+// ========================================================
+// MISSION LENGTH SELECTION
+// ========================================================
+function setupLengthCards() {
+    dom.lengthCardsGrid.querySelectorAll('.length-card').forEach(card => {
+        card.addEventListener('click', () => {
+            soundEngine.play('click');
+            dom.lengthCardsGrid.querySelectorAll('.length-card').forEach(c => c.classList.remove('active'));
+            card.classList.add('active');
+            state.selectedLength = parseInt(card.dataset.count) || 5;
+        });
+    });
+}
+
+// ========================================================
+// LAUNCH MISSION
+// ========================================================
+async function launchMission() {
+    soundEngine.play('launch');
+    dom.btnStartGame.disabled = true;
+
+    try {
+        const res = await api.startGame({
+            theme: state.selectedTheme,
+            count: state.selectedLength
+        });
+
+        if (res && res.success) {
+            state.mode = 'PLAYING';
+            state.gameStartTime = res.startTime || Date.now();
+            state.timerPenaltyMs = 0;
+            state.currentStage = res.stage || 1;
+            state.totalStages = res.totalStages || state.selectedLength;
+            state.activeTaskId = res.taskId || `TSK-01`;
+            state.activePuzzleType = res.puzzleType || '';
+            state.hintsUsedForCurrent = 0;
+            state.unlockedHints = [];
+
+            // Switch view
+            dom.viewLaunchPicker.classList.add('hidden');
+            dom.viewActiveConsole.classList.remove('hidden');
+
+            updateHUD();
+            startTimer();
+
+            // Append initial telemetry logs
+            clearLog();
+            await appendLog("========================================", "separator");
+            await appendLog(`>>> OPERATION ENGAGED: ${dom.hudTitle.textContent} <<<`, "system-msg");
+            await appendLog(`>>> STAGE 1 OF ${state.totalStages} | TASK ID: ${state.activeTaskId} <<<`, "system-msg");
+            await appendLog(">>> TASK ASSETS DISPATCHED TO THERMAL PRINTER <<<", "scanned-msg");
+            await appendLog("Examine thermal receipt and enter decoded passcode below.", "system-msg");
+            await appendLog("----------------------------------------", "separator");
+
+            soundEngine.play('print');
+        }
+    } catch (e) {
+        console.error("Failed to launch mission:", e);
+    } finally {
+        dom.btnStartGame.disabled = false;
+    }
+}
+
+// ========================================================
+// MASTER CLOCK & PENALTY TIMER
+// ========================================================
+function startTimer() {
+    if (state.timerInterval) clearInterval(state.timerInterval);
+
+    state.timerInterval = setInterval(() => {
+        if (state.gameStartTime) {
+            const elapsedMs = (Date.now() - state.gameStartTime) + state.timerPenaltyMs;
+            const minutes = Math.floor(elapsedMs / 60000);
+            const seconds = Math.floor((elapsedMs % 60000) / 1000);
+            const tenths = Math.floor((elapsedMs % 1000) / 100);
+
+            const timeStr = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}:${tenths}`;
+            dom.timerDisplay.textContent = timeStr;
+        } else {
+            dom.timerDisplay.textContent = "00:00:0";
+        }
+    }, 100);
+}
+
+function addTimePenalty(penaltyMs = 60000) {
+    state.timerPenaltyMs += penaltyMs;
+    const penaltyMins = Math.floor(state.timerPenaltyMs / 60000);
+    dom.penaltyBadge.textContent = `+${penaltyMins}:00 PENALTY`;
+    dom.penaltyBadge.classList.remove('hidden');
+
+    // Trigger visual flash
+    dom.penaltyOverlay.classList.remove('hidden');
+    soundEngine.play('penalty');
+
+    setTimeout(() => {
+        dom.penaltyOverlay.classList.add('hidden');
+    }, 1600);
+}
+
+// ========================================================
+// HUD UPDATE & STAGE PROGRESS
+// ========================================================
+function updateHUD() {
+    dom.panelStageBadge.textContent = `STAGE ${state.currentStage} / ${state.totalStages}`;
+    dom.activeTaskPill.textContent = state.activeTaskId ? `TASK: ${state.activeTaskId}` : 'TASK: READY';
+
+    const pct = Math.min(100, Math.round(((state.currentStage - 1) / state.totalStages) * 100));
+    dom.progressBarFill.style.width = `${pct}%`;
+
+    // Hints available for current task
+    const remainingHints = Math.max(0, state.maxHintsPerPuzzle - state.hintsUsedForCurrent);
+    dom.hintCounterBadge.textContent = String(remainingHints);
+    updateHintDrawerUI();
+}
+
+// ========================================================
+// TACTILE CODE INPUT DECK & KEYPAD
+// ========================================================
+function setupInputDeck() {
+    // Mode Switch Tabs
+    dom.tabNumeric.addEventListener('click', () => {
+        soundEngine.play('click');
+        dom.tabNumeric.classList.add('active');
+        dom.tabAlphabet.classList.remove('active');
+        dom.deckNumeric.classList.remove('hidden');
+        dom.deckAlphabet.classList.add('hidden');
+    });
+
+    dom.tabAlphabet.addEventListener('click', () => {
+        soundEngine.play('click');
+        dom.tabAlphabet.classList.add('active');
+        dom.tabNumeric.classList.remove('active');
+        dom.deckAlphabet.classList.remove('hidden');
+        dom.deckNumeric.classList.add('hidden');
+    });
+
+    // Touch Keypad Click / Touch handlers
+    document.querySelectorAll('.key-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            handleKeyAction(btn);
+        });
+    });
+
+    // Physical Keyboard / Barcode Scanner input
+    window.addEventListener('keydown', (e) => {
+        if (state.isLocked) return;
+        soundEngine.init();
+
+        const currentTime = Date.now();
+        const timeDiff = currentTime - state.lastKeyTime;
+
+        if (e.key === 'Enter') {
+            submitCurrentCode();
+        } else if (e.key === 'Backspace') {
+            soundEngine.play('type');
+            state.inputBuffer = state.inputBuffer.slice(0, -1);
+            updateCodeDisplay();
+        } else if (e.key === 'Escape') {
+            closeAllDrawers();
+        } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            // Scanner check
+            if (state.inputBuffer.length > 0 && timeDiff < 60) {
+                state.isScannerInput = true;
+            } else if (state.inputBuffer.length === 0) {
+                state.isScannerInput = false;
+            }
+
+            state.inputBuffer += e.key.toUpperCase();
+            soundEngine.play('type');
+            updateCodeDisplay();
+
+            if (state.isScannerInput) {
+                if (state.scannerTimer) clearTimeout(state.scannerTimer);
+                state.scannerTimer = setTimeout(() => {
+                    submitCurrentCode(true);
+                }, 400);
+            }
+        }
+
+        state.lastKeyTime = currentTime;
+    });
+}
+
+function handleKeyAction(btn) {
+    if (state.isLocked) return;
+
+    const key = btn.dataset.key;
+    const action = btn.dataset.action;
+
+    if (key) {
+        soundEngine.play('type');
+        state.inputBuffer += key;
+        updateCodeDisplay();
+    } else if (action === 'backspace') {
+        soundEngine.play('type');
+        state.inputBuffer = state.inputBuffer.slice(0, -1);
+        updateCodeDisplay();
+    } else if (action === 'clear') {
+        soundEngine.play('type');
+        state.inputBuffer = '';
+        updateCodeDisplay();
+    } else if (action === 'submit') {
+        submitCurrentCode();
+    }
+}
+
+function updateCodeDisplay() {
+    dom.codeDisplayText.textContent = state.inputBuffer;
+    dom.codeStatusMsg.textContent = state.inputBuffer.length > 0
+        ? `READY TO AUTHENTICATE (${state.inputBuffer.length} CHARS)`
+        : 'AWAITING CODE INPUT OR SCAN';
+}
+
+async function submitCurrentCode(isScan = false) {
+    const code = state.inputBuffer.trim();
+    if (!code) return;
+
+    state.isLocked = true;
+    soundEngine.play('submit');
+    dom.codeStatusMsg.textContent = isScan ? 'VALIDATING SCAN PACKET...' : 'AUTHENTICATING CODE...';
+
+    await appendLog(`> ${code}`, "menu-line");
+
+    try {
+        const result = await api.submitCode(code);
+        state.inputBuffer = '';
+        updateCodeDisplay();
+
         if (result.startTime) {
-            gameStartTime = result.startTime;
-            timerPenaltyMs = 0; // Reset penalty for new game
+            state.gameStartTime = result.startTime;
         }
 
         if (result.success) {
-            stopTone(); // Stop any looping audio if active
-
-            // Check if this was a hint request
             if (result.isHint) {
-                if (result.penaltyMs) addHintPenalty(result.penaltyMs);
-
+                if (result.penaltyMs) addTimePenalty(result.penaltyMs);
+                await appendLog(`⚠️ ${result.message}`, "warning-msg");
+            } else if (result.isHelp || result.isStatus) {
                 if (result.lines) {
-                    await displayLines(result.lines, "menu-line");
+                    for (const l of result.lines) await appendLog(l, "menu-line");
                 }
+            } else if (result.isAnswerSheet) {
+                soundEngine.play('print');
+                await appendLog(`📋 ${result.message}`, "system-msg");
+            } else {
+                // Puzzle Solved!
+                soundEngine.play('success');
+                await appendLog(`✓ ACCESS GRANTED: ${result.message}`, "success-msg");
 
-                await typeWriter(`⚠️ ${result.message}`, "warning-msg", 30);
-            }
-            // Check if this is a HELP or STATUS response (display multi-line)
-            else if (result.isHelp || result.isStatus) {
-                playSound('type');
-                await displayLines(result.lines, "menu-line");
-            }
-            // Check if answers sheet was printed
-            else if (result.isAnswerSheet) {
-                playSound('print');
-                await typeWriter(`📋 ${result.message}`, "system-msg", 30);
-            }
-            // Normal success (puzzle solved or game selection)
-            else {
-                playSound('success');
-                await typeWriter(`✓ ${result.message}`, "success-msg", 30);
-                if (result.nextPuzzleType) {
-                    await new Promise(r => setTimeout(r, 500));
-                    playSound('print');
-                    await typeWriter(">>> PRINTING NEXT TASK <<<", "system-msg");
+                if (result.gameComplete) {
+                    dom.progressBarFill.style.width = '100%';
+                    await appendLog("========================================", "separator");
+                    await appendLog("🏆 MISSION ACCOMPLISHED! ALL SYSTEMS SECURED. 🏆", "success-msg");
+                    await appendLog(`FINAL TIME: ${dom.timerDisplay.textContent}`, "system-msg");
+                    clearInterval(state.timerInterval);
+                } else if (result.stage) {
+                    state.currentStage = result.stage;
+                    state.activeTaskId = result.taskId || `TSK-${String(state.currentStage).padStart(2, '0')}`;
+                    state.hintsUsedForCurrent = 0;
+                    state.unlockedHints = [];
+
+                    updateHUD();
+                    await appendLog(`>>> STAGE ${state.currentStage} OF ${state.totalStages} ACTIVATED <<<`, "system-msg");
+                    await appendLog(`>>> TASK ${state.activeTaskId} DISPATCHED TO PRINTER <<<`, "scanned-msg");
+                    soundEngine.play('print');
                 }
             }
         } else if (result.isTaskScan) {
-            playSound('type'); // Or a partial success sound
-            await typeWriter(`>> ${result.message}`, "scanned-msg", 20);
-
-            // Check for Audio Puzzle Trigger
-            if (result.metadata && result.metadata.type === 'SOUND_WAVE' && result.metadata.frequency) {
-                await typeWriter(">> DETECTING AUDIO SIGNAL...", "system-msg");
-                await new Promise(r => setTimeout(r, 500));
-                playTone(result.metadata.frequency);
-                await typeWriter(">> SIGNAL LOCKED.", "system-msg");
-            }
-
-            // Maybe clear buffer visually to indicate ready for input? 
-            // Currently it just separates.
+            soundEngine.play('click');
+            state.activeTaskId = result.taskId || code;
+            updateHUD();
+            await appendLog(`>> TASK IDENTIFIED: ${result.message}`, "scanned-msg");
         } else {
-            playSound('error');
-            await typeWriter(`ACCESS DENIED: ${result.message}`, "error-msg", 30);
+            soundEngine.play('error');
+            dom.codeStatusMsg.textContent = 'ACCESS DENIED: INVALID CODE';
+            await appendLog(`✗ ACCESS DENIED: ${result.message || 'INVALID CODE'}`, "error-msg");
         }
-
-        if (result.gameComplete) {
-            await addSeparator();
-            await typeWriter("SESSION COMPLETE.", "system-msg");
-            clearInterval(timerInterval); // Stop timer
-        } else {
-            await addSeparator();
-            createInputLine();
-            isLocked = false;
-        }
-
     } catch (err) {
-        console.error("Submission Error:", err);
-        playSound('error');
-        await typeWriter("COMMUNICATION ERROR.", "error-msg");
-        await addSeparator();
-        createInputLine();
-        isLocked = false;
+        soundEngine.play('error');
+        console.error("Submission error:", err);
+        await appendLog("COMMUNICATION ERROR.", "error-msg");
+    } finally {
+        state.isLocked = false;
+        state.isScannerInput = false;
     }
 }
+
+// ========================================================
+// TERMINAL TELEMETRY LOG
+// ========================================================
+async function appendLog(text, className = "system-msg") {
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${className}`;
+    entry.textContent = text;
+    dom.logContainer.appendChild(entry);
+    dom.logContainer.scrollTop = dom.logContainer.scrollHeight;
+}
+
+function clearLog() {
+    dom.logContainer.innerHTML = '';
+}
+
+// ========================================================
+// INTERACTIVE HINT DRAWER
+// ========================================================
+function setupHintDrawer() {
+    dom.btnHintDrawer.addEventListener('click', () => {
+        soundEngine.play('click');
+        openHintDrawer();
+    });
+
+    dom.btnCloseDrawer.addEventListener('click', () => {
+        soundEngine.play('click');
+        closeHintDrawer();
+    });
+
+    dom.drawerBackdrop.addEventListener('click', () => {
+        closeAllDrawers();
+    });
+
+    dom.btnUnlockHint1.addEventListener('click', async () => {
+        await unlockHint(1);
+    });
+
+    dom.btnUnlockHint2.addEventListener('click', async () => {
+        await unlockHint(2);
+    });
+}
+
+function openHintDrawer() {
+    dom.hintDrawer.classList.add('open');
+    dom.drawerBackdrop.classList.remove('hidden');
+    updateHintDrawerUI();
+}
+
+function closeHintDrawer() {
+    dom.hintDrawer.classList.remove('open');
+    dom.drawerBackdrop.classList.add('hidden');
+}
+
+function closeAllDrawers() {
+    closeHintDrawer();
+    dom.supervisorModal.classList.add('hidden');
+}
+
+async function unlockHint(hintIndex) {
+    try {
+        const res = await api.requestHint(hintIndex);
+
+        if (res && res.success) {
+            if (res.penaltyMs) {
+                addTimePenalty(res.penaltyMs);
+            }
+            state.hintsUsedForCurrent = res.hintsUsed || hintIndex;
+            state.unlockedHints = res.unlockedHints || [];
+
+            updateHUD();
+            await appendLog(`💡 ${res.message}`, "warning-msg");
+            if (res.clue) {
+                await appendLog(`INTEL: ${res.clue}`, "scanned-msg");
+            }
+        } else if (res && res.message) {
+            soundEngine.play('error');
+            await appendLog(`⚠️ ${res.message}`, "warning-msg");
+        }
+    } catch (e) {
+        console.error("Hint unlock error:", e);
+    }
+}
+
+function updateHintDrawerUI() {
+    // Hint 1 Card state
+    if (state.hintsUsedForCurrent >= 1) {
+        dom.hintCard1.classList.add('unlocked');
+        dom.hint1Status.textContent = 'UNLOCKED';
+        dom.hint1Status.style.color = 'var(--theme-primary)';
+        dom.btnUnlockHint1.disabled = true;
+        dom.btnUnlockHint1.textContent = 'HINT 1 UNLOCKED';
+
+        const h1 = state.unlockedHints.find(h => h.hintNumber === 1);
+        dom.hint1Content.innerHTML = h1 ? `<strong>CLUE:</strong> ${h1.text}` : 'Hint intel unlocked on console.';
+
+        // Enable Hint 2 button if not yet used
+        if (state.hintsUsedForCurrent < 2) {
+            dom.btnUnlockHint2.disabled = false;
+            dom.hint2Status.textContent = 'AVAILABLE (+1:00 PENALTY)';
+            dom.hint2Status.style.color = 'var(--theme-warning)';
+        }
+    } else {
+        dom.hintCard1.classList.remove('unlocked');
+        dom.hint1Status.textContent = 'LOCKED';
+        dom.hint1Status.style.color = '#888888';
+        dom.btnUnlockHint1.disabled = false;
+        dom.btnUnlockHint1.textContent = 'UNLOCK HINT 1 (+1:00 PENALTY)';
+        dom.hint1Content.innerHTML = '<div class="hint-lock-placeholder">Tactical intelligence ready for decryption.</div>';
+
+        dom.btnUnlockHint2.disabled = true;
+        dom.hint2Status.textContent = 'LOCKED (UNLOCK HINT 1 FIRST)';
+        dom.hint2Status.style.color = '#888888';
+    }
+
+    // Hint 2 Card state
+    if (state.hintsUsedForCurrent >= 2) {
+        dom.hintCard2.classList.add('unlocked');
+        dom.hint2Status.textContent = 'UNLOCKED';
+        dom.hint2Status.style.color = 'var(--theme-alert)';
+        dom.btnUnlockHint2.disabled = true;
+        dom.btnUnlockHint2.textContent = 'DIRECT REVEAL COMPLETED';
+
+        const h2 = state.unlockedHints.find(h => h.hintNumber === 2);
+        dom.hint2Content.innerHTML = h2 ? `<strong>🔓 SECURITY BYPASS:</strong> ${h2.text}` : 'Direct reveal active.';
+    } else if (state.hintsUsedForCurrent < 1) {
+        dom.hintCard2.classList.remove('unlocked');
+        dom.btnUnlockHint2.disabled = true;
+        dom.hint2Content.innerHTML = '<div class="hint-lock-placeholder">Direct security bypass key available once Hint 1 is analyzed.</div>';
+    }
+}
+
+// ========================================================
+// SUPERVISOR CONTROLS
+// ========================================================
+function setupSupervisorControls() {
+    dom.btnSupervisor.addEventListener('click', () => {
+        soundEngine.play('click');
+        dom.supervisorModal.classList.remove('hidden');
+    });
+
+    dom.btnCloseSupervisor.addEventListener('click', () => {
+        soundEngine.play('click');
+        dom.supervisorModal.classList.add('hidden');
+    });
+
+    dom.btnSupAnswers.addEventListener('click', async () => {
+        soundEngine.play('click');
+        const res = await api.printAnswerSheet();
+        soundEngine.play('print');
+        await appendLog(`📋 ${res.message}`, "system-msg");
+        dom.supervisorModal.classList.add('hidden');
+    });
+
+    dom.btnSupTestprint.addEventListener('click', async () => {
+        soundEngine.play('click');
+        await api.testPrint();
+        soundEngine.play('print');
+        await appendLog("🖨️ TEST DIAGNOSTIC RECEIPT DISPATCHED.", "system-msg");
+        dom.supervisorModal.classList.add('hidden');
+    });
+
+    dom.btnSupTheme.addEventListener('click', () => {
+        soundEngine.play('click');
+        dom.supervisorModal.classList.add('hidden');
+        dom.viewActiveConsole.classList.add('hidden');
+        dom.viewLaunchPicker.classList.remove('hidden');
+        state.mode = 'CONFIG';
+    });
+}
+
+// ========================================================
+// REPRINT RECEIPT & AUDIO TOGGLE
+// ========================================================
+function setupActionButtons() {
+    dom.btnReprintReceipt.addEventListener('click', async () => {
+        soundEngine.play('click');
+        try {
+            const res = await api.reprintCurrent();
+            soundEngine.play('print');
+            await appendLog(`🖨️ ${res.message || 'REPRINTING TASK RECEIPT...'}`, "system-msg");
+        } catch (e) {
+            console.error("Reprint error:", e);
+        }
+    });
+
+    dom.btnAudioToggle.addEventListener('click', () => {
+        const isMuted = soundEngine.toggleMute();
+        dom.audioIcon.textContent = isMuted ? '🔇' : '🔊';
+        if (!isMuted) soundEngine.play('click');
+    });
+
+    dom.btnStartGame.addEventListener('click', () => {
+        launchMission();
+    });
+}
+
+// ========================================================
+// MAIN BOOTSTRAP
+// ========================================================
+window.addEventListener('DOMContentLoaded', async () => {
+    setupLengthCards();
+    setupInputDeck();
+    setupHintDrawer();
+    setupSupervisorControls();
+    setupActionButtons();
+
+    await initThemes();
+
+    // Unlock audio on initial user touch or click
+    window.addEventListener('pointerdown', () => {
+        soundEngine.init();
+    }, { once: true });
+});

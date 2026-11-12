@@ -3,27 +3,345 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OPERATION RECEIPT</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ESCAPE ROOM TACTILE CONSOLE</title>
     <link rel="stylesheet" href="styles.css">
+    <link id="theme-stylesheet" rel="stylesheet" href="themes/matrix/style.css">
 </head>
 
 <body>
-    <div class="terminal">
-        <div class="terminal">
-            <div class="header">
-                <span class="system-status">SYSTEM ONLINE</span>
-                <span class="timer" id="timer">00:00:00</span>
+    <!-- Tactical CRT / Atmosphere Vignette -->
+    <div class="crt-overlay"></div>
+    <div class="scanlines"></div>
+
+    <div class="console-wrapper">
+        <!-- TOP HUD BAR -->
+        <header class="hud-header">
+            <div class="hud-left">
+                <span class="hud-icon" id="hud-theme-icon">💻</span>
+                <div class="hud-title-wrap">
+                    <span class="hud-badge" id="hud-badge">CYBERPUNK</span>
+                    <h1 class="hud-title" id="hud-title">MATRIX CYBER HEIST</h1>
+                </div>
             </div>
-            <!-- Log Container is now the main view -->
-            <div class="log-container" id="log-container">
-                <div class="log-entry system-msg">> CONNECTING TO WOPR...</div>
-                <div class="log-entry system-msg">> UPLINK ESTABLISHED.</div>
-                <div class="log-entry separator">----------------------------------------</div>
-                <!-- Dynamic content will be appended here -->
+
+            <div class="hud-center">
+                <div class="timer-box">
+                    <div class="timer-label">MISSION CLOCK</div>
+                    <div class="timer-digits" id="timer-display">00:00:00</div>
+                    <div class="timer-penalty-badge hidden" id="penalty-badge">+0:00 PENALTY</div>
+                </div>
+            </div>
+
+            <div class="hud-right">
+                <button class="hud-btn" id="btn-audio-toggle" title="Toggle Sound (Mute/Unmute)">
+                    <span class="btn-icon" id="audio-icon">🔊</span>
+                </button>
+                <button class="hud-btn hud-btn-hint" id="btn-hint-drawer" title="Open Hint Drawer">
+                    <span class="btn-icon">💡</span>
+                    <span class="btn-text">HINTS</span>
+                    <span class="hud-counter-badge" id="hint-counter-badge">2</span>
+                </button>
+                <button class="hud-btn hud-btn-subtle" id="btn-supervisor" title="Supervisor Controls">
+                    <span class="btn-icon">🔒</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN CONTAINER -->
+        <main class="console-main">
+
+            <!-- ================= VIEW 1: GAME LAUNCH PICKER ================= -->
+            <section class="view-panel" id="view-launch-picker">
+                <div class="picker-hero">
+                    <div class="hero-tag">OPERATIONAL COMMAND TERMINAL</div>
+                    <h2 class="hero-title">SELECT ESCAPE MISSION</h2>
+                    <p class="hero-desc">Choose your tactical scenario and mission length below. Tap Initiate to begin.</p>
+                </div>
+
+                <!-- Step 1: Theme Selection Cards -->
+                <div class="picker-section">
+                    <div class="section-heading">
+                        <span class="step-num">01</span>
+                        <span class="step-label">SELECT MISSION THEME</span>
+                    </div>
+                    <div class="theme-cards-grid" id="theme-cards-grid">
+                        <!-- Rendered dynamically by renderer.js -->
+                    </div>
+                </div>
+
+                <!-- Step 2: Mission Length Cards -->
+                <div class="picker-section">
+                    <div class="section-heading">
+                        <span class="step-num">02</span>
+                        <span class="step-label">SELECT MISSION LENGTH</span>
+                    </div>
+                    <div class="length-cards-grid" id="length-cards-grid">
+                        <button class="length-card active" data-count="5">
+                            <div class="length-tag">QUICK RUN</div>
+                            <div class="length-val">5</div>
+                            <div class="length-unit">PUZZLES</div>
+                            <div class="length-time">~25 MIN</div>
+                        </button>
+                        <button class="length-card" data-count="10">
+                            <div class="length-tag">STANDARD</div>
+                            <div class="length-val">10</div>
+                            <div class="length-unit">PUZZLES</div>
+                            <div class="length-time">~50 MIN</div>
+                        </button>
+                        <button class="length-card" data-count="15">
+                            <div class="length-tag">MARATHON</div>
+                            <div class="length-val">15</div>
+                            <div class="length-unit">PUZZLES</div>
+                            <div class="length-time">~75 MIN</div>
+                        </button>
+                        <button class="length-card" data-count="20">
+                            <div class="length-tag">EXPERT</div>
+                            <div class="length-val">20</div>
+                            <div class="length-unit">PUZZLES</div>
+                            <div class="length-time">~100 MIN</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Launch Action Bar -->
+                <div class="picker-action-bar">
+                    <button class="btn-launch-primary" id="btn-start-game">
+                        <span class="btn-glitch-layer">ENGAGE MISSION</span>
+                        <span class="btn-launch-text">ENGAGE MISSION</span>
+                        <span class="btn-launch-arrow">▶</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 2: ACTIVE CONSOLE ================= -->
+            <section class="view-panel hidden" id="view-active-console">
+                <div class="console-split-layout">
+
+                    <!-- LEFT PANEL: ATMOSPHERIC MISSION LOG & STATUS -->
+                    <div class="log-panel">
+                        <div class="panel-header">
+                            <div class="panel-title-wrap">
+                                <span class="status-pulse-dot"></span>
+                                <span class="panel-title">MISSION TELEMETRY</span>
+                            </div>
+                            <div class="panel-stage-badge" id="panel-stage-badge">STAGE 1 / 5</div>
+                        </div>
+
+                        <!-- Progress Track -->
+                        <div class="progress-bar-wrap">
+                            <div class="progress-bar-fill" id="progress-bar-fill" style="width: 20%;"></div>
+                        </div>
+
+                        <!-- Scrollable Log -->
+                        <div class="terminal-log-container" id="log-container">
+                            <!-- Log entries appended dynamically -->
+                        </div>
+
+                        <!-- Quick Action Footer -->
+                        <div class="log-footer-bar">
+                            <button class="btn-log-action" id="btn-reprint-receipt" title="Re-print active thermal receipt">
+                                <span class="btn-icon">🖨️</span>
+                                <span>REPRINT TASK RECEIPT</span>
+                            </button>
+                            <span class="log-barcode-hint">SCAN TASK BARCODE OR ENTER CODE BELOW</span>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT PANEL: TACTILE TOUCH INPUT DECK -->
+                    <div class="input-panel">
+                        <div class="panel-header">
+                            <div class="panel-title-wrap">
+                                <span class="panel-icon">⌨️</span>
+                                <span class="panel-title">SECURITY CODE DECK</span>
+                            </div>
+                            <div class="task-id-pill" id="active-task-pill">TASK: INITIALIZING</div>
+                        </div>
+
+                        <!-- Digital Display Screen -->
+                        <div class="code-display-deck">
+                            <div class="code-display-label">ENTER ACCESS PASSCODE</div>
+                            <div class="code-display-screen" id="code-display-screen">
+                                <span class="code-text" id="code-display-text"></span>
+                                <span class="code-cursor blinking" id="code-cursor"></span>
+                            </div>
+                            <div class="code-status-msg" id="code-status-msg">AWAITING CODE INPUT OR SCAN</div>
+                        </div>
+
+                        <!-- Input Mode Selector (Numeric vs Alphabet Dial) -->
+                        <div class="deck-mode-tabs">
+                            <button class="deck-tab active" id="tab-numeric">
+                                <span class="tab-icon">🔢</span>
+                                <span>NUMERIC KEYPAD</span>
+                            </button>
+                            <button class="deck-tab" id="tab-alphabet">
+                                <span class="tab-icon">🔤</span>
+                                <span>ALPHABET DIAL</span>
+                            </button>
+                        </div>
+
+                        <!-- NUMERIC KEYPAD DECK -->
+                        <div class="keypad-grid" id="deck-numeric">
+                            <button class="key-btn" data-key="1">1</button>
+                            <button class="key-btn" data-key="2">2</button>
+                            <button class="key-btn" data-key="3">3</button>
+                            <button class="key-btn" data-key="4">4</button>
+                            <button class="key-btn" data-key="5">5</button>
+                            <button class="key-btn" data-key="6">6</button>
+                            <button class="key-btn" data-key="7">7</button>
+                            <button class="key-btn" data-key="8">8</button>
+                            <button class="key-btn" data-key="9">9</button>
+                            <button class="key-btn key-action key-backspace" data-action="backspace">⌫ DEL</button>
+                            <button class="key-btn" data-key="0">0</button>
+                            <button class="key-btn key-action key-clear" data-action="clear">✕ CLR</button>
+                            <button class="key-btn key-submit key-wide" data-action="submit">
+                                <span>AUTHENTICATE</span>
+                                <span class="submit-arrow">↵</span>
+                            </button>
+                        </div>
+
+                        <!-- ALPHABET / DIAL DECK -->
+                        <div class="keypad-grid alphabet-grid hidden" id="deck-alphabet">
+                            <div class="alpha-row">
+                                <button class="key-btn key-alpha" data-key="A">A</button>
+                                <button class="key-btn key-alpha" data-key="B">B</button>
+                                <button class="key-btn key-alpha" data-key="C">C</button>
+                                <button class="key-btn key-alpha" data-key="D">D</button>
+                                <button class="key-btn key-alpha" data-key="E">E</button>
+                                <button class="key-btn key-alpha" data-key="F">F</button>
+                                <button class="key-btn key-alpha" data-key="G">G</button>
+                            </div>
+                            <div class="alpha-row">
+                                <button class="key-btn key-alpha" data-key="H">H</button>
+                                <button class="key-btn key-alpha" data-key="I">I</button>
+                                <button class="key-btn key-alpha" data-key="J">J</button>
+                                <button class="key-btn key-alpha" data-key="K">K</button>
+                                <button class="key-btn key-alpha" data-key="L">L</button>
+                                <button class="key-btn key-alpha" data-key="M">M</button>
+                                <button class="key-btn key-alpha" data-key="N">N</button>
+                            </div>
+                            <div class="alpha-row">
+                                <button class="key-btn key-alpha" data-key="O">O</button>
+                                <button class="key-btn key-alpha" data-key="P">P</button>
+                                <button class="key-btn key-alpha" data-key="Q">Q</button>
+                                <button class="key-btn key-alpha" data-key="R">R</button>
+                                <button class="key-btn key-alpha" data-key="S">S</button>
+                                <button class="key-btn key-alpha" data-key="T">T</button>
+                                <button class="key-btn key-alpha" data-key="U">U</button>
+                            </div>
+                            <div class="alpha-row">
+                                <button class="key-btn key-alpha" data-key="V">V</button>
+                                <button class="key-btn key-alpha" data-key="W">W</button>
+                                <button class="key-btn key-alpha" data-key="X">X</button>
+                                <button class="key-btn key-alpha" data-key="Y">Y</button>
+                                <button class="key-btn key-alpha" data-key="Z">Z</button>
+                                <button class="key-btn key-action" data-action="backspace">⌫</button>
+                                <button class="key-btn key-action" data-action="clear">CLR</button>
+                            </div>
+                            <button class="key-btn key-submit key-wide" data-action="submit">
+                                <span>AUTHENTICATE CODE</span>
+                                <span class="submit-arrow">↵</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ================= SLIDE-OUT HINT DRAWER ================= -->
+    <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+    <aside class="hint-drawer" id="hint-drawer">
+        <div class="drawer-header">
+            <div class="drawer-title-wrap">
+                <span class="drawer-icon">💡</span>
+                <span class="drawer-title">TACTICAL INTEL / HINTS</span>
+            </div>
+            <button class="drawer-close-btn" id="btn-close-drawer">✕</button>
+        </div>
+
+        <div class="drawer-body">
+            <!-- Warning Callout -->
+            <div class="drawer-warning-box">
+                <div class="warning-title">⏱️ TIME PENALTY WARNING</div>
+                <p class="warning-desc">Each hint requested adds a <strong>+1:00 time penalty</strong> to your team's final score clock. Max 2 hints per task.</p>
+            </div>
+
+            <!-- Hint 1 Card -->
+            <div class="hint-card" id="hint-card-1">
+                <div class="hint-card-header">
+                    <span class="hint-pill">HINT 01</span>
+                    <span class="hint-status" id="hint-1-status">LOCKED</span>
+                </div>
+                <div class="hint-content-box" id="hint-1-content">
+                    <div class="hint-lock-placeholder">Tactical intelligence ready for decryption.</div>
+                </div>
+                <button class="btn-unlock-hint" id="btn-unlock-hint-1">
+                    <span>UNLOCK HINT 1 (+1:00 PENALTY)</span>
+                </button>
+            </div>
+
+            <!-- Hint 2 Card (Reveal) -->
+            <div class="hint-card" id="hint-card-2">
+                <div class="hint-card-header">
+                    <span class="hint-pill hint-pill-danger">HINT 02 : BYPASS</span>
+                    <span class="hint-status" id="hint-2-status">LOCKED</span>
+                </div>
+                <div class="hint-content-box" id="hint-2-content">
+                    <div class="hint-lock-placeholder">Direct security bypass key available once Hint 1 is analyzed.</div>
+                </div>
+                <button class="btn-unlock-hint btn-unlock-danger" id="btn-unlock-hint-2" disabled>
+                    <span>REVEAL SECURITY CODE (+1:00 PENALTY)</span>
+                </button>
             </div>
         </div>
-        <script src="renderer.js"></script>
+    </aside>
+
+    <!-- ================= SUPERVISOR MODAL ================= -->
+    <div class="modal-backdrop hidden" id="supervisor-modal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <span class="modal-title">🔒 SUPERVISOR CONTROLS</span>
+                <button class="drawer-close-btn" id="btn-close-supervisor">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="supervisor-actions">
+                    <button class="sup-btn" id="btn-sup-answers">
+                        <span class="sup-icon">📋</span>
+                        <div class="sup-text">
+                            <strong>PRINT MASTER ANSWER KEY</strong>
+                            <small>Prints full solution sheet on receipt printer</small>
+                        </div>
+                    </button>
+                    <button class="sup-btn" id="btn-sup-testprint">
+                        <span class="sup-icon">🖨️</span>
+                        <div class="sup-text">
+                            <strong>TEST THERMAL PRINTER</strong>
+                            <small>Sends diagnostic hardware test print</small>
+                        </div>
+                    </button>
+                    <button class="sup-btn" id="btn-sup-theme">
+                        <span class="sup-icon">🎨</span>
+                        <div class="sup-text">
+                            <strong>RETURN TO MISSION PICKER</strong>
+                            <small>Switch theme or reconfigure game length</small>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PENALTY FLASH NOTIFICATION OVERLAY ================= -->
+    <div class="penalty-overlay hidden" id="penalty-flash-overlay">
+        <div class="penalty-flash-banner">
+            <div class="penalty-banner-title">⚠️ TIME PENALTY APPLIED ⚠️</div>
+            <div class="penalty-banner-time">+01:00</div>
+            <div class="penalty-banner-sub">HINT INTEL DELIVERED TO CONSOLE</div>
+        </div>
+    </div>
+
+    <script src="renderer.js"></script>
 </body>
 
 </html>

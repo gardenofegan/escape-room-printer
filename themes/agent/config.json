@@ -1,0 +1,14 @@
+{
+    "startupText": [
+        "INITIALIZING OPERATION: NIGHTFALL...",
+        "DECRYPTING MI6 SATELLITE COMMS LINK...",
+        "FIELD AGENT IDENTIFICATION VERIFIED. GOOD LUCK."
+    ],
+    "gameTitle": "SECRET AGENT: BLACKOUT",
+    "promptSymbol": "AGENT>",
+    "themeId": "agent",
+    "themeName": "Secret Agent",
+    "themeTagline": "Infiltrate the rogue syndicate bunker, crack security vaults, and neutralize the threat.",
+    "themeColor": "#00d4ff",
+    "badge": "ESPIONAGE"
+}

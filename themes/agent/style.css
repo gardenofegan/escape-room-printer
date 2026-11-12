@@ -1,0 +1,19 @@
+/* Secret Agent Theme Variables */
+:root {
+    --theme-primary: #00e5ff;
+    --theme-primary-dim: #005f73;
+    --theme-bg: #030b14;
+    --theme-surface: rgba(4, 21, 39, 0.88);
+    --theme-surface-hover: rgba(0, 229, 255, 0.15);
+    --theme-surface-active: rgba(0, 229, 255, 0.28);
+    --theme-border: #007799;
+    --theme-border-bright: #00e5ff;
+    --theme-text: #c8f5ff;
+    --theme-glow: 0 0 10px rgba(0, 229, 255, 0.65), 0 0 20px rgba(0, 229, 255, 0.35);
+    --theme-alert: #ff1744;
+    --theme-warning: #ffab00;
+    --theme-success: #00e676;
+    --theme-font: 'Consolas', 'Segoe UI', monospace;
+    --theme-crt-line: rgba(0, 60, 90, 0.25);
+    --theme-hud-corner: #00e5ff;
+}

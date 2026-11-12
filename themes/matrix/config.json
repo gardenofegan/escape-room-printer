@@ -1,9 +1,14 @@
 {
     "startupText": [
-        "ESTABLISHING SECURE CONNECTION...",
-        "ENCRYPTING DATA STREAM...",
-        "ACCESS GRANTED."
+        "ESTABLISHING SECURE MAINFRAME CONNECTION...",
+        "BYPASSING NEURAL FIREWALL...",
+        "ICE PROTOCOL ENGAGED - CLASSIFIED TERMINAL ONLINE."
     ],
-    "gameTitle": "OPERATIONAL TERMINAL",
-    "promptSymbol": ">"
+    "gameTitle": "MATRIX CYBER HEIST",
+    "promptSymbol": "CYBER>",
+    "themeId": "matrix",
+    "themeName": "Matrix Cyber Heist",
+    "themeTagline": "Hack the corporate mainframe, bypass digital ICE, and extract data before lockdown.",
+    "themeColor": "#00ff66",
+    "badge": "CYBERPUNK"
 }

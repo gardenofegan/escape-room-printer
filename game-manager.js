@@ -14,11 +14,11 @@ class GameManager {
         this.hintsUsed = {}; // { puzzleId: count }
         this.maxHintsPerPuzzle = 2;
         this.hintPenaltyMs = 60000; // 1 minute per hint
-        this.hintPenaltyMs = 60000; // 1 minute per hint
         this.totalHintPenalty = 0;
 
         // Random flavor events
         this.flavorEvents = [];
+        this.pendingRevealConfirmation = false;
     }
 
     async init() {
@@ -26,16 +26,17 @@ class GameManager {
         this.currentStage = 0;
         this.puzzles = [];
         this.mode = 'CONFIG';
-        // Menu will be displayed in console by renderer, not printed
-        // Menu will be displayed in console by renderer, not printed
+        this.totalPuzzles = 0;
+        this.startTime = null;
+        this.hintsUsed = {};
+        this.totalHintPenalty = 0;
         this.pendingRevealConfirmation = false;
 
-        // Clear any pending flavor events from previous run
+        // Clear any pending flavor events
         this.flavorEvents.forEach(id => clearTimeout(id));
         this.flavorEvents = [];
     }
 
-    // Returns menu text for console display (called by renderer via IPC)
     getMenuText() {
         return [
             "╔═══════════════════════════════╗",
@@ -47,11 +48,10 @@ class GameManager {
             "║  [20] EXPERT   ~100 min       ║",
             "╚═══════════════════════════════╝",
             "",
-            "Type a number to begin..."
+            "Select length on tablet or enter number..."
         ];
     }
 
-    // Returns help text for console display
     getHelpText() {
         return [
             "╔═══════════════════════════════╗",
@@ -67,13 +67,162 @@ class GameManager {
         ];
     }
 
+    async preparePuzzleData(puzzle) {
+        if (puzzle.prepared && puzzle.renderData) {
+            return puzzle.renderData;
+        }
+
+        const originalType = puzzle.originalType || puzzle.type;
+        let renderData = {
+            mazeData: null,
+            foldingData: null,
+            soundData: null,
+            cipherData: null,
+            asciiData: null,
+            wordSearchData: null,
+            symbolMathData: null,
+            sequenceData: null,
+            riddleData: null,
+            anagramData: null,
+            sudokuData: null,
+            microTextData: null,
+            spotDiffData: null,
+            wordLadderData: null,
+            rebusData: null,
+            mirrorData: null,
+            polybiusData: null,
+            tactileData: null,
+            nonogramData: null,
+            clockData: null,
+            dropQuoteData: null,
+            kakuroData: null,
+            hashiData: null,
+            scytaleData: null,
+            transparencyData: null,
+            edgeMatchData: null
+        };
+
+        try {
+            if (originalType === 'MAZE_VERTICAL') {
+                const res = await puzzleFactory.generate('MAZE_VERTICAL', { answer: puzzle.answerCode });
+                renderData.mazeData = res.mazeData;
+            } else if (originalType === 'FOLDING') {
+                const res = await puzzleFactory.generate('FOLDING', { code: puzzle.answerCode });
+                renderData.foldingData = res.foldingData;
+                if (res.answer) puzzle.answerCode = res.answer;
+            } else if (originalType === 'SOUND_WAVE') {
+                const res = await puzzleFactory.generate('SOUND_WAVE', { frequency: 440 + Math.random() * 440 });
+                renderData.soundData = res.soundData;
+                puzzle.metadata = { type: 'SOUND_WAVE', frequency: 440 };
+            } else if (originalType === 'CIPHER') {
+                const res = await puzzleFactory.generate('CIPHER', {
+                    text: puzzle.answerCode,
+                    variant: puzzle.variant || 'PIGPEN'
+                });
+                renderData.cipherData = res.cipherData;
+            } else if (originalType === 'ASCII') {
+                const res = await puzzleFactory.generate('ASCII', puzzle.config);
+                renderData.asciiData = res.asciiData;
+                if (res.asciiData && res.asciiData.answer) puzzle.answerCode = res.asciiData.answer;
+            } else if (originalType === 'WORD_SEARCH') {
+                const res = await puzzleFactory.generate('WORD_SEARCH', { answer: puzzle.answerCode });
+                renderData.wordSearchData = res.wordSearchData;
+            } else if (originalType === 'SYMBOL_MATH') {
+                const res = await puzzleFactory.generate('SYMBOL_MATH', {});
+                renderData.symbolMathData = res.symbolMathData;
+                puzzle.answerCode = String(res.symbolMathData.answer);
+            } else if (originalType === 'NUMBER_SEQUENCE') {
+                const res = await puzzleFactory.generate('NUMBER_SEQUENCE', {});
+                renderData.sequenceData = res.sequenceData;
+                puzzle.answerCode = String(res.sequenceData.answer);
+            } else if (originalType === 'RIDDLE') {
+                const res = await puzzleFactory.generate('RIDDLE', {});
+                renderData.riddleData = res.riddleData;
+                puzzle.answerCode = res.answer || res.riddleData.answer;
+            } else if (originalType === 'ANAGRAM') {
+                const res = await puzzleFactory.generate('ANAGRAM', { answer: puzzle.answerCode });
+                renderData.anagramData = res.anagramData;
+                if (res.anagramData && res.anagramData.answer) puzzle.answerCode = res.anagramData.answer;
+            } else if (originalType === 'MINI_SUDOKU') {
+                const res = await puzzleFactory.generate('MINI_SUDOKU', {});
+                renderData.sudokuData = res.sudokuData;
+                puzzle.answerCode = String(res.sudokuData.answer);
+            } else if (originalType === 'MICRO_TEXT') {
+                const res = await puzzleFactory.generate('MICRO_TEXT', { answer: puzzle.answerCode });
+                renderData.microTextData = res.microTextData;
+            } else if (originalType === 'SPOT_DIFF') {
+                const res = await puzzleFactory.generate('SPOT_DIFF', {});
+                renderData.spotDiffData = res.spotDiffData;
+                puzzle.answerCode = res.spotDiffData.answer;
+            } else if (originalType === 'WORD_LADDER') {
+                const res = await puzzleFactory.generate('WORD_LADDER', {});
+                renderData.wordLadderData = res.wordLadderData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'REBUS') {
+                const res = await puzzleFactory.generate('REBUS', {});
+                renderData.rebusData = res.rebusData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'MIRROR') {
+                const res = await puzzleFactory.generateMirrorPuzzle({});
+                renderData.mirrorData = res.mirrorData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'POLYBIUS') {
+                const res = await puzzleFactory.generatePolybiusPuzzle({});
+                renderData.polybiusData = res.polybiusData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'TACTILE') {
+                const res = await puzzleFactory.generateBrailleMorsePuzzle({});
+                renderData.tactileData = res.tactileData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'NONOGRAM') {
+                const res = await puzzleFactory.generateNonogramPuzzle({});
+                renderData.nonogramData = res.nonogramData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'CLOCK') {
+                const res = await puzzleFactory.generateClockPuzzle({});
+                renderData.clockData = res.clockData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'DROP_QUOTE') {
+                const res = await puzzleFactory.generateDropQuotePuzzle({});
+                renderData.dropQuoteData = res.dropQuoteData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'KAKURO') {
+                const res = await puzzleFactory.generateKakuroPuzzle({});
+                renderData.kakuroData = res.kakuroData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'HASHI') {
+                const res = await puzzleFactory.generateHashiPuzzle({});
+                renderData.hashiData = res.hashiData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'SCYTALE') {
+                const res = await puzzleFactory.generateScytalePuzzle({});
+                renderData.scytaleData = res.scytaleData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'TRANSPARENCY') {
+                const res = await puzzleFactory.generateTransparencyPuzzle({});
+                renderData.transparencyData = res.transparencyData;
+                puzzle.answerCode = res.answer;
+            } else if (originalType === 'EDGE_MATCH') {
+                const res = await puzzleFactory.generateEdgeMatchPuzzle({});
+                renderData.edgeMatchData = res.edgeMatchData;
+                puzzle.answerCode = res.answer;
+            }
+        } catch (err) {
+            console.error(`Error preparing puzzle data for ${originalType}:`, err);
+        }
+
+        puzzle.renderData = renderData;
+        puzzle.prepared = true;
+        return renderData;
+    }
+
     async generateRandomGame(count) {
         console.log(`Generating Game with ${count} puzzles...`);
         this.puzzles = [];
         this.totalPuzzles = count;
-        this.hintsUsed = {}; // Reset hints
+        this.hintsUsed = {};
+        this.totalHintPenalty = 0;
 
-        // Puzzle pools by difficulty
         const puzzlePool = {
             easy: ['RIDDLE', 'FOLDING', 'NUMBER_SEQUENCE', 'ANAGRAM', 'MIRROR', 'CLOCK', 'HASHI', 'SCYTALE'],
             medium: ['MAZE_VERTICAL', 'WORD_SEARCH', 'SYMBOL_MATH', 'SPOT_DIFF', 'POLYBIUS', 'DROP_QUOTE', 'EDGE_MATCH'],
@@ -81,24 +230,15 @@ class GameManager {
         };
 
         const cipherVariants = ['PIGPEN', 'CAESAR', 'ICON'];
-
         let lastType = null;
 
         for (let i = 0; i < count; i++) {
-            // Determine difficulty based on position (start easy, ramp up)
             let difficulty;
             const progress = i / count;
             if (progress < 0.25) difficulty = 'easy';
             else if (progress < 0.6) difficulty = 'medium';
             else difficulty = 'hard';
 
-            // Occasionally mix in other difficulties for variety
-            if (Math.random() < 0.2) {
-                const allDiffs = ['easy', 'medium', 'hard'];
-                difficulty = allDiffs[Math.floor(Math.random() * allDiffs.length)];
-            }
-
-            // Select type from pool, avoiding repeats
             let pool = [...puzzlePool[difficulty]];
             if (lastType && pool.includes(lastType) && pool.length > 1) {
                 pool = pool.filter(t => t !== lastType);
@@ -106,48 +246,8 @@ class GameManager {
             const type = pool[Math.floor(Math.random() * pool.length)];
             lastType = type;
 
-            // Generate answer based on puzzle type
             let finalAnswer = this.generateRandomCode();
             let puzzleConfig = {};
-
-            // Special answer handling by type
-            if (type === 'ASCII') {
-                const asciiPool = ['KEY', 'LOCK', 'BOMB', 'GHOST'];
-                finalAnswer = asciiPool[Math.floor(Math.random() * asciiPool.length)];
-                puzzleConfig = { answer: finalAnswer };
-            } else if (type === 'RIDDLE') {
-                // Riddle answer is determined by the puzzle generator
-                // We'll set a placeholder and update after generation
-                puzzleConfig = { useRiddleAnswer: true };
-                finalAnswer = 'RIDDLE_PLACEHOLDER'; // Will be replaced at delivery
-            } else if (type === 'SYMBOL_MATH' || type === 'NUMBER_SEQUENCE' || type === 'MINI_SUDOKU') {
-                // Numeric answers - will be set at generation time
-                puzzleConfig = { useGeneratorAnswer: true };
-                finalAnswer = 'NUMERIC_PLACEHOLDER';
-            } else if (type === 'ANAGRAM' || type === 'WORD_SEARCH' || type === 'MICRO_TEXT') {
-                // These use the random code as their answer
-                puzzleConfig = { answer: finalAnswer };
-            } else if (type === 'SPOT_DIFF') {
-                // Answer generated at runtime
-                puzzleConfig = { useGeneratorAnswer: true };
-                finalAnswer = 'DIFF_PLACEHOLDER';
-            } else if (type === 'MIRROR' || type === 'POLYBIUS' || type === 'TACTILE') {
-                // Answer generated at runtime
-                puzzleConfig = { useGeneratorAnswer: true };
-                finalAnswer = 'BATCH_A_PLACEHOLDER';
-            } else if (type === 'NONOGRAM' || type === 'CLOCK' || type === 'DROP_QUOTE') {
-                // Answer generated at runtime
-                puzzleConfig = { useGeneratorAnswer: true };
-                finalAnswer = 'BATCH_B_PLACEHOLDER';
-            } else if (type === 'KAKURO' || type === 'HASHI') {
-                // Answer generated at runtime
-                puzzleConfig = { useGeneratorAnswer: true };
-                finalAnswer = 'BATCH_C_PLACEHOLDER';
-            } else if (type === 'SCYTALE' || type === 'TRANSPARENCY' || type === 'EDGE_MATCH') {
-                // Answer generated at runtime
-                puzzleConfig = { useGeneratorAnswer: true };
-                finalAnswer = 'BATCH_D_PLACEHOLDER';
-            }
 
             const taskId = `TSK-${String(i + 1).padStart(2, '0')}-${type.substring(0, 3)}`;
 
@@ -155,6 +255,7 @@ class GameManager {
                 id: `stage_${i + 1}`,
                 taskId: taskId,
                 type: type,
+                originalType: type,
                 difficulty: difficulty,
                 answerCode: finalAnswer,
                 printLabel: `TASK ${i + 1} / ${count}`,
@@ -164,20 +265,21 @@ class GameManager {
 
             if (type === 'CIPHER') {
                 puzzle.variant = cipherVariants[Math.floor(Math.random() * cipherVariants.length)];
-                if (puzzle.variant === 'PIGPEN') puzzle.clueText = "VISUAL ENCRYPTION DETECTED.";
+                if (puzzle.variant === 'PIGPEN') puzzle.clueText = "VISUAL ENCRYPTION DETECTED: PIGPEN CIPHER.";
                 if (puzzle.variant === 'ICON') puzzle.clueText = "SYMBOLIC DATA STREAM.";
-                if (puzzle.variant === 'CAESAR') puzzle.clueText = "TEXT SHIFT DETECTED.";
+                if (puzzle.variant === 'CAESAR') puzzle.clueText = "CAESAR TEXT SHIFT DETECTED.";
             }
 
+            // Pre-prepare data so answer is resolved immediately
+            await this.preparePuzzleData(puzzle);
             this.puzzles.push(puzzle);
         }
 
-        console.log("Game Generated Config:", this.puzzles.map(p => `${p.type}[${p.difficulty}]`).join(', '));
+        console.log("Game Generated Config:", this.puzzles.map(p => `${p.type}[${p.difficulty}] -> ${p.answerCode}`).join(', '));
     }
 
     generateRandomCode() {
-        // Generate 5 char alphanumeric code
-        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // No I, O, 0, 1 to avoid confusion
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         let code = "";
         for (let i = 0; i < 5; i++) {
             code += chars.charAt(Math.floor(Math.random() * chars.length));
@@ -187,34 +289,32 @@ class GameManager {
 
     getScrubbedClueText(type) {
         const clues = {
-            'MAZE_VERTICAL': "FOLLOW THE PATH TO UNLOCK.",
-            'FOLDING': "FOLD REALITY TO SEE THE TRUTH.",
-            'SOUND_WAVE': "ANALYZE FREQUENCY.",
-            'CIPHER': "DECRYPT THE SIGNAL.",
-            'ASCII': "IDENTIFY THE SILHOUETTE.",
-            // New puzzle types
-            'WORD_SEARCH': "SEARCH FOR HIDDEN WORDS.",
-            'SYMBOL_MATH': "SOLVE THE EQUATION.",
-            'NUMBER_SEQUENCE': "FIND THE PATTERN.",
-            'RIDDLE': "ANSWER THE RIDDLE.",
-            'ANAGRAM': "UNSCRAMBLE THE MESSAGE.",
-            'MINI_SUDOKU': "COMPLETE THE GRID.",
-            'MICRO_TEXT': "OBSERVE CLOSELY.",
-            'SPOT_DIFF': "SPOT THE DIFFERENCES.",
-            'MIRROR': "REFLECT ON THIS.",
-            'POLYBIUS': "DECODE COORDINATES.",
-            'TACTILE': "FEEL THE CODE.",
-            'NONOGRAM': "REVEAL THE IMAGE.",
-            'CLOCK': "TIME WILL TELL.",
-            'CLOCK': "TIME WILL TELL.",
-            'DROP_QUOTE': "RESTORE THE MESSAGE.",
-            'KAKURO': "SUM THE CROSSES.",
-            'HASHI': "CONNECT THE ISLANDS.",
-            'SCYTALE': "WRAP THE STRIP.",
-            'TRANSPARENCY': "SEE THROUGH THE LAYERS.",
-            'EDGE_MATCH': "ALIGN THE BORDERS."
+            'MAZE_VERTICAL': "FOLLOW THE LABYRINTH PATH TO COLLECT CIPHER LETTERS.",
+            'FOLDING': "FOLD RECEIPT PRECISELY ALONG DOTTED LINE TO RECONSTRUCT THE WORD.",
+            'SOUND_WAVE': "ANALYZE FREQUENCY SPECTRUM TO CALIBRATE SIGNAL.",
+            'CIPHER': "DECRYPT THE ENCRYPTED SIGNAL ON RECEIPT.",
+            'ASCII': "IDENTIFY THE MONOCHROME SILHOUETTE.",
+            'WORD_SEARCH': "FIND ALL LISTED WORDS; UNUSED LETTERS FORM THE PASSCODE.",
+            'SYMBOL_MATH': "SOLVE THE EQUATION SYSTEM TO UNLOCK THE NUMBER.",
+            'NUMBER_SEQUENCE': "CALCULATE THE PATTERN AND ENTER THE NEXT VALUE.",
+            'RIDDLE': "DECIPHER THE CLASSIFIED ENIGMA.",
+            'ANAGRAM': "UNSCRAMBLE THE LETTERS TO REVEAL THE CODEWORD.",
+            'MINI_SUDOKU': "COMPLETE THE GRID. ENTER THE TARGET DIGIT.",
+            'MICRO_TEXT': "OBSERVE CLOSELY. HIDDEN MICRO-PRINT DETECTED.",
+            'SPOT_DIFF': "COMPARE CODE BLOCKS AND EXTRACT ANOMALIES.",
+            'MIRROR': "HOLD TO A MIRROR TO REVEAL THE HIDDEN PASSCODE.",
+            'POLYBIUS': "DECODE ROW-COLUMN COORDINATES FROM THE CIPHER MATRIX.",
+            'TACTILE': "DECODE TACTILE DOTS/DASHES USING THE PROVIDED KEY.",
+            'NONOGRAM': "SHADE THE GRID CELLS ACCORDING TO CLUES TO REVEAL OBJECT.",
+            'CLOCK': "TRANSLATE CLOCK HAND ANGLES INTO LETTERS.",
+            'DROP_QUOTE': "LETTERS DROP VERTICALLY INTO THE PUZZLE SLOTS.",
+            'KAKURO': "SUM THE CROSSING DIGITS ACCORDING TO ROW/COL TARGETS.",
+            'HASHI': "CONNECT ISLAND BRIDGES TO COMPLETE THE NETWORK.",
+            'SCYTALE': "CUT STRIP AND WRAP AROUND PENCIL TO REALIGN TEXT.",
+            'TRANSPARENCY': "CUT BOTH PANELS AND OVERLAY AGAINST LIGHT.",
+            'EDGE_MATCH': "CUT ALL 9 TILES. MATCH ADJACENT EDGES IN A 3x3 GRID."
         };
-        return clues[type] || "SOLVE PUZZLE TO PROCEED.";
+        return clues[type] || "SOLVE PUZZLE ON RECEIPT TO PROCEED.";
     }
 
     getCurrentPuzzle() {
@@ -224,182 +324,11 @@ class GameManager {
         return null;
     }
 
-    async deliverPuzzle(puzzle) {
+    async deliverPuzzle(puzzle, isReprint = false) {
         try {
-            // 1. Generate Assets (Barcodes and Puzzle Data)
             const barcode = await puzzleFactory.generateBarcode(puzzle.taskId);
+            const renderData = await this.preparePuzzleData(puzzle);
 
-            // Initialize all possible data containers
-            let renderData = {
-                mazeData: null,
-                foldingData: null,
-                soundData: null,
-                cipherData: null,
-                asciiData: null,
-                wordSearchData: null,
-                symbolMathData: null,
-                sequenceData: null,
-                riddleData: null,
-                anagramData: null,
-                sudokuData: null,
-                microTextData: null,
-                spotDiffData: null,
-                wordLadderData: null,
-                rebusData: null
-            };
-
-            // Store original type before we change it
-            const originalType = puzzle.type;
-
-            // Generate puzzle-specific data
-            if (originalType === 'MAZE_VERTICAL') {
-                const res = await puzzleFactory.generate('MAZE_VERTICAL', { answer: puzzle.answerCode });
-                renderData.mazeData = res.mazeData;
-
-            } else if (originalType === 'FOLDING') {
-                const res = await puzzleFactory.generate('FOLDING', { code: puzzle.answerCode });
-                renderData.foldingData = res.foldingData;
-
-            } else if (originalType === 'SOUND_WAVE') {
-                const res = await puzzleFactory.generate('SOUND_WAVE', { frequency: 440 + Math.random() * 440 });
-                renderData.soundData = res.soundData;
-                puzzle.metadata = { type: 'SOUND_WAVE' };
-
-            } else if (originalType === 'CIPHER') {
-                const res = await puzzleFactory.generate('CIPHER', {
-                    text: puzzle.answerCode,
-                    variant: puzzle.variant
-                });
-                renderData.cipherData = res.cipherData;
-
-            } else if (originalType === 'ASCII') {
-                const res = await puzzleFactory.generate('ASCII', puzzle.config);
-                renderData.asciiData = res.asciiData;
-                // Update answer if generator determined it
-                if (res.asciiData && res.asciiData.answer) {
-                    puzzle.answerCode = res.asciiData.answer;
-                }
-
-            } else if (originalType === 'WORD_SEARCH') {
-                const res = await puzzleFactory.generate('WORD_SEARCH', { answer: puzzle.answerCode });
-                renderData.wordSearchData = res.wordSearchData;
-
-            } else if (originalType === 'SYMBOL_MATH') {
-                const res = await puzzleFactory.generate('SYMBOL_MATH', {});
-                renderData.symbolMathData = res.symbolMathData;
-                // Update answer from generator
-                puzzle.answerCode = String(res.symbolMathData.answer);
-
-            } else if (originalType === 'NUMBER_SEQUENCE') {
-                const res = await puzzleFactory.generate('NUMBER_SEQUENCE', {});
-                renderData.sequenceData = res.sequenceData;
-                // Update answer from generator
-                puzzle.answerCode = String(res.sequenceData.answer);
-
-            } else if (originalType === 'RIDDLE') {
-                const res = await puzzleFactory.generate('RIDDLE', {});
-                renderData.riddleData = res.riddleData;
-                // Update answer from generator
-                puzzle.answerCode = res.riddleData.answer;
-
-            } else if (originalType === 'ANAGRAM') {
-                const res = await puzzleFactory.generate('ANAGRAM', { answer: puzzle.answerCode });
-                renderData.anagramData = res.anagramData;
-                // Update answer based on what was actually built
-                puzzle.answerCode = res.anagramData.answer;
-
-            } else if (originalType === 'MINI_SUDOKU') {
-                const res = await puzzleFactory.generate('MINI_SUDOKU', {});
-                renderData.sudokuData = res.sudokuData;
-                // Update answer from generator
-                puzzle.answerCode = String(res.sudokuData.answer);
-
-            } else if (originalType === 'MICRO_TEXT') {
-                const res = await puzzleFactory.generate('MICRO_TEXT', { answer: puzzle.answerCode });
-                renderData.microTextData = res.microTextData;
-
-            } else if (originalType === 'SPOT_DIFF') {
-                const res = await puzzleFactory.generate('SPOT_DIFF', {});
-                renderData.spotDiffData = res.spotDiffData;
-                // Update answer from generator
-                puzzle.answerCode = res.spotDiffData.answer;
-
-            } else if (originalType === 'WORD_LADDER') {
-                const res = await puzzleFactory.generate('WORD_LADDER', {});
-                renderData.wordLadderData = res.wordLadderData;
-                // Update answer from generator
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'REBUS') {
-                const res = await puzzleFactory.generate('REBUS', {});
-                renderData.rebusData = res.rebusData;
-                // Update answer from generator
-                puzzle.answerCode = res.answer;
-            } else if (originalType === 'REBUS') {
-                const res = await puzzleFactory.generate('REBUS', {});
-                renderData.rebusData = res.rebusData;
-                // Update answer from generator
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'MIRROR') {
-                const res = await puzzleFactory.generateMirrorPuzzle({});
-                renderData.mirrorData = res.mirrorData;
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'POLYBIUS') {
-                const res = await puzzleFactory.generatePolybiusPuzzle({});
-                renderData.polybiusData = res.polybiusData;
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'TACTILE') {
-                const res = await puzzleFactory.generateBrailleMorsePuzzle({});
-                renderData.tactileData = res.tactileData;
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'NONOGRAM') {
-                const res = await puzzleFactory.generateNonogramPuzzle({});
-                renderData.nonogramData = res.nonogramData;
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'CLOCK') {
-                const res = await puzzleFactory.generateClockPuzzle({});
-                renderData.clockData = res.clockData;
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'DROP_QUOTE') {
-                const res = await puzzleFactory.generateDropQuotePuzzle({});
-                renderData.dropQuoteData = res.dropQuoteData;
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'KAKURO') {
-                const res = await puzzleFactory.generateKakuroPuzzle({});
-                renderData.kakuroData = res.kakuroData;
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'HASHI') {
-                const res = await puzzleFactory.generateHashiPuzzle({});
-                renderData.hashiData = res.hashiData;
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'SCYTALE') {
-                const res = await puzzleFactory.generateScytalePuzzle({});
-                renderData.scytaleData = res.scytaleData;
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'TRANSPARENCY') {
-                const res = await puzzleFactory.generateTransparencyPuzzle({});
-                renderData.transparencyData = res.transparencyData;
-                puzzle.answerCode = res.answer;
-
-            } else if (originalType === 'EDGE_MATCH') {
-                const res = await puzzleFactory.generateEdgeMatchPuzzle({});
-                renderData.edgeMatchData = res.edgeMatchData;
-                puzzle.answerCode = res.answer;
-            }
-
-            console.log(`Puzzle ${puzzle.taskId} (${originalType}): Answer = ${puzzle.answerCode}`);
-
-            // 2. Render Receipt Image
             const imageBuffer = await receiptRenderer.renderReceipt({
                 missionName: puzzle.printLabel,
                 clueText: puzzle.clueText,
@@ -409,17 +338,30 @@ class GameManager {
                 ...renderData
             });
 
-            // 3. Attach Buffer to Puzzle Object for Printer
             puzzle.imageBuffer = imageBuffer;
-            puzzle.originalType = originalType; // Keep track of original type
-            puzzle.type = 'image'; // Force printer to treat as image
+            puzzle.type = 'image';
 
-            await escapePrinter.printPuzzle(puzzle);
-
+            try {
+                await escapePrinter.printPuzzle(puzzle);
+            } catch (pErr) {
+                console.warn("Printer print error (non-fatal):", pErr ? pErr.message : pErr);
+            }
         } catch (err) {
-            console.error("Dynamic Generation Failed:", err);
-            await escapePrinter.printCustom("ERROR GENERATING ASSETS.\nSEE CONSOLE.");
+            console.error("Delivery / Rendering Failed:", err);
         }
+    }
+
+    async reprintCurrentPuzzle() {
+        const puzzle = this.getCurrentPuzzle();
+        if (!puzzle) {
+            return { success: false, message: "NO ACTIVE PUZZLE TO REPRINT." };
+        }
+        await this.deliverPuzzle(puzzle, true);
+        return {
+            success: true,
+            message: `REPRINTING TASK ${puzzle.taskId}...`,
+            taskId: puzzle.taskId
+        };
     }
 
     async submitAnswer(code) {
@@ -427,17 +369,17 @@ class GameManager {
 
         // --- ANSWER REVEAL CONFIRMATION ---
         if (this.pendingRevealConfirmation) {
-            if (['Y', 'YES', 'SURE', 'OK'].includes(normalizedCode)) {
+            if (['Y', 'YES', 'SURE', 'OK', 'CONFIRM'].includes(normalizedCode)) {
                 this.pendingRevealConfirmation = false;
                 return await this.revealAnswer();
             } else if (['N', 'NO', 'CANCEL'].includes(normalizedCode)) {
                 this.pendingRevealConfirmation = false;
-                return { success: false, message: "REQUEST CANCELLED." };
+                return { success: false, message: "HINT REVEAL CANCELLED." };
             } else {
                 return {
                     success: false,
-                    isHint: true, // Re-use hint display style
-                    message: "WARNING: REVEALING THE ANSWER WILL BYPASS THE PUZZLE.\nARE YOU SURE? (TYPE YES or NO)"
+                    isHint: true,
+                    message: "WARNING: HINT 2 REVEALS THE EXACT ANSWER CODE.\nTYPE 'YES' TO CONFIRM (+1:00 PENALTY) OR 'NO' TO CANCEL."
                 };
             }
         }
@@ -446,19 +388,17 @@ class GameManager {
         if (this.mode === 'CONFIG') {
             const validCounts = ['5', '10', '15', '20'];
             if (validCounts.includes(normalizedCode)) {
-
-                console.log(`Config Selected: ${normalizedCode} Puzzles`);
-                await this.generateRandomGame(parseInt(normalizedCode));
+                const count = parseInt(normalizedCode);
+                console.log(`Config Selected: ${count} Puzzles`);
+                await this.generateRandomGame(count);
 
                 this.mode = 'PLAYING';
                 this.startTime = Date.now();
                 this.currentStage = 0;
                 this.pendingRevealConfirmation = false;
 
-                console.log("Game Started!");
-
                 // Schedule Random Flavor Events
-                this.scheduleRandomEvents(parseInt(normalizedCode));
+                this.scheduleRandomEvents(count);
 
                 // Deliver First Puzzle
                 const nextPuzzle = this.getCurrentPuzzle();
@@ -466,19 +406,21 @@ class GameManager {
                     await this.deliverPuzzle(nextPuzzle);
                     return {
                         success: true,
-                        message: "CONFIGURATION ACCEPTED. MISSION START.",
+                        message: "MISSION INITIATED. TASK 1 DISPATCHED TO THERMAL PRINTER.",
                         stage: 1,
-                        startTime: this.startTime
+                        totalStages: this.totalPuzzles,
+                        startTime: this.startTime,
+                        taskId: nextPuzzle.taskId,
+                        puzzleType: nextPuzzle.originalType || nextPuzzle.type
                     };
                 }
             } else {
                 return {
                     success: false,
-                    message: "INVALID SELECTION. PLEASE SCAN 5, 10, 15, OR 20."
+                    message: "INVALID SELECTION. PLEASE CHOOSE 5, 10, 15, OR 20."
                 };
             }
         }
-        // -------------------
 
         // --- SPECIAL COMMANDS ---
         if (normalizedCode === 'HINT') {
@@ -500,7 +442,7 @@ class GameManager {
 
         if (normalizedCode === 'STATUS') {
             const puzzle = this.getCurrentPuzzle();
-            const progress = puzzle ? `Puzzle ${this.currentStage + 1} of ${this.totalPuzzles}` : "No active puzzle";
+            const progress = puzzle ? `Stage ${this.currentStage + 1} of ${this.totalPuzzles}` : "Complete";
             const elapsed = this.getElapsedTime(true);
             const penalties = Math.floor(this.totalHintPenalty / 60000);
 
@@ -519,29 +461,20 @@ class GameManager {
                 message: "STATUS"
             };
         }
-        // -------------------
 
         const puzzle = this.getCurrentPuzzle();
         if (!puzzle) {
-            const debugPuzzle = this.puzzles.find(p => p.taskId === normalizedCode || p.id === normalizedCode);
-            if (debugPuzzle) {
-                // ... same debug logic ...
-                if (debugPuzzle.id !== puzzle?.id) { // Puzzle might be null
-                    console.log(`Debug Print Request: ${debugPuzzle.id}`);
-                    await this.deliverPuzzle(debugPuzzle);
-                    return { success: false, isTaskScan: true, message: `TEST MODE: GENERATING ${debugPuzzle.taskId}...` };
-                }
-            }
             return { success: false, message: "NO ACTIVE PUZZLE." };
         }
 
-        // Check for Task ID Scan
+        // Check for Task ID Scan (Barcode)
         if (normalizedCode === puzzle.taskId) {
             return {
                 success: false,
                 isTaskScan: true,
-                message: "TASK IDENTIFIED. AWAITING SOLUTION.",
-                metadata: puzzle.metadata
+                message: `TASK ${puzzle.taskId} VERIFIED. AWAITING SOLUTION ENTRY.`,
+                metadata: puzzle.metadata,
+                taskId: puzzle.taskId
             };
         }
 
@@ -555,17 +488,25 @@ class GameManager {
                 await this.deliverPuzzle(nextPuzzle);
                 return {
                     success: true,
-                    message: "ACCESS GRANTED. UPLOADING NEXT DATA PACKET...",
+                    message: "SECURITY CLEARANCE ACCEPTED. NEXT MISSION DATA DISPATCHED.",
                     stage: this.currentStage + 1,
-                    startTime: this.startTime
+                    totalStages: this.totalPuzzles,
+                    startTime: this.startTime,
+                    taskId: nextPuzzle.taskId,
+                    puzzleType: nextPuzzle.originalType || nextPuzzle.type
                 };
             } else {
-                // Game Over
-                await escapePrinter.printCustom("MISSION ACCOMPLISHED.\n\nTIME: " + this.getElapsedTime());
+                // Game Over - Win
+                try {
+                    await escapePrinter.printCustom("MISSION ACCOMPLISHED!\n\nALL CODES SOLVED.\nFINAL TIME: " + this.getElapsedTime() + "\n\nCONGRATULATIONS AGENTS.");
+                } catch (e) {
+                    console.warn("Print completion error:", e.message);
+                }
                 return {
                     success: true,
-                    message: "ALL SYSTEMS SECURE. YOU WIN.",
-                    gameComplete: true
+                    message: "ALL SECURITY PROTOCOLS BREACHED. MISSION COMPLETE!",
+                    gameComplete: true,
+                    finalTime: this.getElapsedTime()
                 };
             }
         } else {
@@ -584,10 +525,34 @@ class GameManager {
         }
         const minutes = Math.floor(diff / 60000);
         const seconds = Math.floor((diff % 60000) / 1000);
-        return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
     }
 
-    async requestHint() {
+    getUnlockedHintsForCurrent() {
+        const puzzle = this.getCurrentPuzzle();
+        if (!puzzle) return [];
+        const count = this.hintsUsed[puzzle.id] || 0;
+        const list = [];
+        if (count >= 1) {
+            list.push({
+                hintNumber: 1,
+                title: "Tactical Intel",
+                text: this.generateHintForPuzzle(puzzle, 1),
+                isReveal: false
+            });
+        }
+        if (count >= 2) {
+            list.push({
+                hintNumber: 2,
+                title: "Security Bypass (Reveal)",
+                text: `ANSWER CODE: ${puzzle.answerCode}`,
+                isReveal: true
+            });
+        }
+        return list;
+    }
+
+    async requestHint(specificHintIndex = null) {
         const puzzle = this.getCurrentPuzzle();
         if (!puzzle) {
             return { success: false, message: "NO ACTIVE PUZZLE." };
@@ -596,46 +561,77 @@ class GameManager {
         const puzzleId = puzzle.id;
         const usedCount = this.hintsUsed[puzzleId] || 0;
 
+        // If specific hint 1 requested and already unlocked, return it without penalty
+        if (specificHintIndex === 1 && usedCount >= 1) {
+            return {
+                success: true,
+                isHint: true,
+                hintNumber: 1,
+                clue: this.generateHintForPuzzle(puzzle, 1),
+                penaltyMs: 0,
+                hintsUsed: usedCount,
+                hintsRemaining: this.maxHintsPerPuzzle - usedCount,
+                unlockedHints: this.getUnlockedHintsForCurrent(),
+                message: "HINT 1 ALREADY UNLOCKED."
+            };
+        }
+
+        // If specific hint 2 requested and already unlocked, return it without penalty
+        if (specificHintIndex === 2 && usedCount >= 2) {
+            return {
+                success: true,
+                isHint: true,
+                isReveal: true,
+                hintNumber: 2,
+                clue: `ANSWER CODE: ${puzzle.answerCode}`,
+                answerCode: puzzle.answerCode,
+                penaltyMs: 0,
+                hintsUsed: usedCount,
+                hintsRemaining: 0,
+                unlockedHints: this.getUnlockedHintsForCurrent(),
+                message: "ANSWER ALREADY REVEALED."
+            };
+        }
+
         if (usedCount >= this.maxHintsPerPuzzle) {
             return {
                 success: false,
-                message: "NO MORE HINTS AVAILABLE FOR THIS PUZZLE."
+                message: "NO MORE HINTS AVAILABLE FOR THIS PUZZLE (MAX 2 REACHED)."
             };
         }
 
-        // HINT 2: START REVEAL FLOW
-        if (usedCount === 1) {
+        // Direct request for Hint 2 from Drawer UI: process reveal
+        if (specificHintIndex === 2 || usedCount === 1) {
+            if (specificHintIndex === 2) {
+                // User directly unlocked Hint 2 via drawer
+                return await this.revealAnswer();
+            }
             this.pendingRevealConfirmation = true;
             return {
-                success: true, // Treated as valid command to avoid error sound
-                isHint: true, // Use warning style
-                message: "WARNING: HINT 2 REVEALS THE ANSWER.\nARE YOU SURE? (TYPE YES or NO)"
+                success: true,
+                isHint: true,
+                pendingConfirmation: true,
+                message: "WARNING: HINT 2 REVEALS THE EXACT ANSWER CODE.\nCONFIRM HINT 2? (+1:00 PENALTY)"
             };
         }
 
-        // HINT 1: Normal Hint
-        return this.processHint(puzzleId, usedCount + 1, puzzle);
+        // Default: deliver Hint 1
+        return this.processHint(puzzleId, 1, puzzle, false);
     }
 
     async revealAnswer() {
         const puzzle = this.getCurrentPuzzle();
+        if (!puzzle) return { success: false, message: "NO ACTIVE PUZZLE." };
         const puzzleId = puzzle.id;
-        const usedCount = this.hintsUsed[puzzleId] || 0;
-
-        // Force to max hints used
-        const hintNumber = 2;
-
-        return this.processHint(puzzleId, hintNumber, puzzle, true);
+        return this.processHint(puzzleId, 2, puzzle, true);
     }
 
     processHint(puzzleId, hintNumber, puzzle, isReveal = false) {
-        // Increment hint count and add penalty
         this.hintsUsed[puzzleId] = hintNumber;
         this.totalHintPenalty += this.hintPenaltyMs;
 
         const timeBeforePenalty = this.getElapsedTime(false);
         const timeAfterPenalty = this.getElapsedTime(true);
-        const totalPenaltyMinutes = Math.floor(this.totalHintPenalty / 60000);
         const hintsRemaining = this.maxHintsPerPuzzle - hintNumber;
 
         let hintText = "";
@@ -649,7 +645,6 @@ class GameManager {
             hintText = this.generateHintForPuzzle(puzzle, hintNumber);
         }
 
-        // Screen-only display lines (No Printing)
         const screenLines = [
             "╔═══════════════════════════════╗",
             `║   ${headerText.padEnd(27).substring(0, 27)} ║`,
@@ -657,24 +652,31 @@ class GameManager {
             `║ HINT ${hintNumber} of ${this.maxHintsPerPuzzle}                    ║`,
             "╠═══════════════════════════════╣",
             "",
-            ...hintText.split('\n').map(l => ` ${l}`), // Indent
+            ...hintText.split('\n').map(l => ` ${l}`),
             "",
             "╔═══════════════════════════════╗",
             "║ ⏱️  TIME PENALTY APPLIED       ║",
             "╠═══════════════════════════════╣",
-            `║ Before: ${timeBeforePenalty.padEnd(20)}  ║`,
             `║ Penalty: +1:00                ║`,
-            `║ NEW TIME: ${timeAfterPenalty.padEnd(20)}║`,
+            `║ CURRENT TIME: ${timeAfterPenalty.padEnd(16)}║`,
             "╚═══════════════════════════════╝"
         ];
 
         return {
             success: true,
             isHint: true,
+            isReveal: isReveal,
+            hintNumber: hintNumber,
+            clue: hintText,
+            answerCode: isReveal ? puzzle.answerCode : null,
             penaltyMs: this.hintPenaltyMs,
-            message: `HINT ${hintNumber} DELIVERED.`,
+            penaltySeconds: 60,
+            totalPenaltySeconds: Math.floor(this.totalHintPenalty / 1000),
+            message: `HINT ${hintNumber} DELIVERED (+1:00 PENALTY).`,
             lines: screenLines,
+            hintsUsed: hintNumber,
             hintsRemaining: hintsRemaining,
+            unlockedHints: this.getUnlockedHintsForCurrent(),
             newTime: timeAfterPenalty
         };
     }
@@ -683,222 +685,213 @@ class GameManager {
         const type = puzzle.originalType || puzzle.type;
         const answer = puzzle.answerCode;
 
-        // Hint 1: General category clue
-        // Hint 2: Partial answer
-
         const hintsByType = {
             'MAZE_VERTICAL': [
-                "Follow the path from START to END. Collect letters along the way.",
-                `The answer starts with: ${answer.substring(0, 2)}...`
+                "Follow the white corridor from top START to bottom FINISH to collect letters in order.",
+                `The maze passcode begins with: '${answer.substring(0, 2)}...'`
             ],
             'FOLDING': [
-                "Fold the paper at the dotted line. Align the shapes.",
-                `The code has ${answer.length} characters.`
+                "Fold the thermal receipt precisely on the dotted scissor line to align letter halves.",
+                `The folded codeword has ${answer.length} letters and starts with '${answer[0]}'.`
             ],
             'SOUND_WAVE': [
-                "Listen to the audio pattern. Match it to the visual.",
-                `Try entering the answer shown on the receipt.`
+                "Observe the audio frequency bars on the receipt and match them to the tone pitch.",
+                `Try entering the code printed beneath the spectrum waveform.`
             ],
             'CIPHER': [
-                "Use the decryption key provided on the receipt.",
-                `The answer starts with: ${answer.substring(0, 2)}...`
+                "Use the decryption cheat sheet printed on the receipt. Check whether it has dots or squares.",
+                `The cipher text begins with the letters '${answer.substring(0, 2)}...'`
             ],
             'ASCII': [
-                "Look at the silhouette. What object does it represent?",
-                `It's a common household object starting with '${answer[0]}'.`
+                "Step back and view the silhouette art as a physical real-world object.",
+                `It is a common escape room object beginning with '${answer[0]}'.`
             ],
             'WORD_SEARCH': [
-                "Find all the listed words. The UNUSED letters spell the code.",
+                "Cross off the listed words in the grid. The remaining unused letters spell the code.",
                 `The code has ${answer.length} letters.`
             ],
             'SYMBOL_MATH': [
-                "Each symbol represents a number. Solve the equations step by step.",
-                `The answer is a single digit between 1 and 10.`
+                "Each symbol stands for a fixed number. Substitute row by row to find the unknown value.",
+                `The solution is an integer.`
             ],
             'NUMBER_SEQUENCE': [
-                "Look for the pattern. Is it adding? Multiplying? Something else?",
-                `The answer is ${answer > 50 ? 'greater than 50' : 'less than 50'}.`
+                "Examine how each number changes (add, multiply, or Fibonacci sequence).",
+                `The next number is ${parseInt(answer) > 50 ? 'greater than 50' : 'less than or equal to 50'}.`
             ],
             'RIDDLE': [
-                "Think about the riddle literally. What has those properties?",
-                `The answer starts with '${answer[0]}' and has ${answer.length} letters.`
+                "Think about what the riddle describes literally or metaphorically.",
+                `The answer is a single word starting with '${answer[0]}' (${answer.length} letters).`
             ],
             'ANAGRAM': [
-                "Unscramble each word. The circled letters spell the answer.",
-                `The code starts with: ${answer.substring(0, 2)}...`
+                "Unscramble each word row, then read the circled letter positions.",
+                `The word begins with '${answer.substring(0, 2)}...'`
             ],
             'MINI_SUDOKU': [
-                "Complete the grid using numbers 1-4 (each row/column has each number once).",
-                `Add the four corner numbers for your answer.`
+                "Each row, column, and 2x2 quadrant must contain digits 1 through 4 exactly once.",
+                `Look at the highlighted target cell.`
             ],
             'MICRO_TEXT': [
-                "Look VERY closely. Some text is in a tiny font.",
-                `Check line ${puzzle.config?.hiddenLineIndex + 1 || 'carefully'}.`
+                "Look closely at the receipt log entries for tiny subscript characters.",
+                `Examine the margins and line ends.`
             ],
             'SPOT_DIFF': [
-                "Compare the two blocks character by character.",
-                `There are exactly 4 different characters to find.`
+                "Compare Block A and Block B column by column to spot altered characters.",
+                `The anomalous characters spell the passcode.`
             ],
             'MIRROR': [
-                "The text is backwards or inverted. Try reading it in a mirror.",
-                `The answer is simply the text you see.`
+                "The text is horizontally mirrored. Hold the receipt up to a mirror or glass.",
+                `Read the reversed sentence to find the capitalized codeword.`
             ],
             'POLYBIUS': [
-                "Use the grid. The numbers are Row-Column coordinates.",
-                `The first letter is at Row ${puzzle.answerCode ? '?' : '?'} Col ${puzzle.answerCode ? '?' : '?'}.`
+                "First digit is the ROW (1-5), second digit is the COLUMN (1-5) in the grid.",
+                `The first letter is '${answer[0]}'.`
             ],
             'TACTILE': [
-                "Use the key at the top to decode the dots/dashes.",
-                `The answer relates to the ${puzzle.clueText || 'code'}.`
+                "Use the key box to translate each Braille dot cluster or Morse pulse into letters.",
+                `The decoded message begins with '${answer[0]}'.`
             ],
             'NONOGRAM': [
-                "The numbers tell you how many filled squares are in that row/column.",
-                `When solved, the image reveals a ${puzzle.answerCode}.`
+                "Count filled cell runs. Rows and columns must match the numbers exactly.",
+                `The shaded picture forms an iconic object: ${answer}.`
             ],
             'CLOCK': [
-                "Translate the times to letters using the key (e.g. 1:00 = A).",
-                `The answer code is ${puzzle.answerCode}.`
+                "Each clock time corresponds to an alphabetical position (1:00 = A, 1:15 = B, etc.).",
+                `The first letter corresponds to the first clock.`
             ],
             'DROP_QUOTE': [
-                "Letters fall straight down into the column below.",
-                `The quote says something about ${puzzle.answerCode}.`
+                "Letters drop straight down from their columns into empty slots.",
+                `Read the completed quote.`
             ],
             'KAKURO': [
-                "Numbers in a run must sum to the clue. Use 1-9 without repeats.",
-                `The answer sums specific values.`
+                "Numbers in each consecutive block must sum up to the clue number with no duplicates.",
+                `Calculate the intersection values.`
             ],
             'HASHI': [
-                "Islands must be connected by 1 or 2 bridges. The number = total bridges connected.",
-                `Answer = Sum of counts of specific islands? (Or simple solved value)`
+                "Islands connect with horizontal and vertical bridges. Number equals total bridges.",
+                `Solve the bridge network to find the key number.`
             ],
             'SCYTALE': [
-                "Cut the strip and wrap it spirally around a pencil or pen.",
-                `The letters will align to form the word: ${puzzle.answerCode.substring(0, 2)}...`
+                "Cut the strip and wrap it spirally around a pencil so letters line up into words.",
+                `The word begins with '${answer.substring(0, 2)}...'`
             ],
             'TRANSPARENCY': [
-                "Cut out both rectangles. Overlay them and hold up to light.",
-                `The combined image reveals the word: ${puzzle.answerCode}.`
+                "Cut out both panels and stack them with corner registration marks aligned against light.",
+                `The overlaid pixels reveal the word: ${answer}.`
             ],
             'EDGE_MATCH': [
-                "Cut out the 9 squares. Arrange them in a 3x3 grid so edges match.",
-                `Look at the center row for the answer.`
+                "Cut all 9 square tiles. Arrange in a 3x3 grid so touching edge symbols match.",
+                `Read the 3-letter code across the center row.`
             ]
         };
 
         const hints = hintsByType[type] || [
-            "Look carefully at the puzzle for clues.",
-            `The answer has ${answer.length} characters.`
+            "Examine the thermal receipt carefully for patterns and alignment cues.",
+            `The answer code has ${answer.length} characters.`
         ];
 
         return hints[hintNumber - 1] || hints[hints.length - 1];
     }
 
     async scheduleRandomEvents(puzzleCount) {
-        // Clear old events
         this.flavorEvents.forEach(id => clearTimeout(id));
         this.flavorEvents = [];
 
-        let numEvents = 0;
-        if (puzzleCount <= 5) numEvents = 1 + Math.floor(Math.random() * 2); // 1-2 events
-        else if (puzzleCount <= 10) numEvents = 2 + Math.floor(Math.random() * 2); // 2-3 events
-        else numEvents = 3 + Math.floor(Math.random() * 2); // 3-4 events
-
-        console.log(`Scheduling ${numEvents} flavor events.`);
-
-        // Schedule events randomly between 2 minutes and 20 minutes (or end of game guess)
-        // We act like the game takes roughly 5 mins per puzzle max
-        const maxTimeMs = Math.min(puzzleCount * 5 * 60 * 1000, 45 * 60 * 1000);
+        let numEvents = puzzleCount <= 5 ? 1 : (puzzleCount <= 10 ? 2 : 3);
+        const maxTimeMs = Math.min(puzzleCount * 4 * 60 * 1000, 30 * 60 * 1000);
 
         for (let i = 0; i < numEvents; i++) {
-            // Random time, but at least 2 mins in
-            const delay = 120000 + Math.random() * (maxTimeMs - 120000);
-
+            const delay = 90000 + Math.random() * (maxTimeMs - 90000);
             const timerId = setTimeout(() => {
                 this.triggerFlavorEvent();
             }, delay);
-
             this.flavorEvents.push(timerId);
-            console.log(`Flavor event scheduled for +${Math.floor(delay / 60000)}m`);
         }
     }
 
     async triggerFlavorEvent() {
-        // Don't interrupt if we aren't playing
         if (this.mode !== 'PLAYING') return;
-
-        console.log("Triggering Random Flavor Event...");
         try {
             const flavor = puzzleFactory.generateFlavorContent();
-
-            // Render receipt
             const imageBuffer = await receiptRenderer.renderReceipt({
-                // Minimal header/footer for flavor
-                missionName: "INCOMING MESSAGE",
+                missionName: "INCOMING TRANSMISSION",
                 timeElapsed: this.getElapsedTime(),
                 teamName: configManager.get('teamName'),
                 flavorData: flavor.flavorData
             });
 
-            const flavorObj = {
+            await escapePrinter.printPuzzle({
                 type: 'image',
                 imageBuffer: imageBuffer,
-                printLabel: "FLAVOR EVENT"
-            };
-
-            await escapePrinter.printPuzzle(flavorObj);
-
+                printLabel: "SYSTEM INTERRUPT"
+            });
         } catch (err) {
-            console.error("Failed to trigger flavor event:", err);
+            console.warn("Flavor event print failed:", err ? err.message : err);
         }
     }
 
     async printParentAnswerSheet() {
         if (this.puzzles.length === 0) {
-            return { success: false, message: "NO GAME CONFIGURED YET." };
+            return { success: false, message: "NO ACTIVE MISSION TO PRINT ANSWER KEY FOR." };
         }
 
         let sheetContent =
-            `╔═══════════════════════════╗\n` +
-            `║  🔒 SUPERVISOR ANSWER KEY 🔒  ║\n` +
-            `║   DO NOT SHOW TO PLAYERS   ║\n` +
-            `╠═══════════════════════════╣\n`;
+            `╔═══════════════════════════════════╗\n` +
+            `║   🔒 SUPERVISOR ANSWER KEY 🔒     ║\n` +
+            `║      CONFIDENTIAL ESCAPE DATA     ║\n` +
+            `╠═══════════════════════════════════╣\n`;
 
         for (let i = 0; i < this.puzzles.length; i++) {
             const p = this.puzzles[i];
-            const type = (p.originalType || p.type).substring(0, 8).padEnd(8);
-            // Note: Answer might be placeholder until puzzle is generated
-            const ans = p.answerCode.includes('PLACEHOLDER') ? '(TBD)' : p.answerCode;
-            sheetContent += `║ ${String(i + 1).padStart(2)}. ${type} : ${ans.padEnd(10)} ║\n`;
+            const type = (p.originalType || p.type).substring(0, 10).padEnd(10);
+            const ans = String(p.answerCode).padEnd(12);
+            sheetContent += `║ ${String(i + 1).padStart(2)}. ${type} : ${ans} ║\n`;
         }
 
         sheetContent +=
-            `╠═══════════════════════════╣\n` +
-            `║ HINTS: 2 per puzzle       ║\n` +
-            `║ PENALTY: +1 min per hint  ║\n` +
-            `║ TYPE 'HINT' to get help   ║\n` +
-            `╚═══════════════════════════╝`;
+            `╠═══════════════════════════════════╣\n` +
+            `║ HINTS: 2 per puzzle (+1 min each) ║\n` +
+            `║ TOTAL PUZZLES: ${String(this.puzzles.length).padEnd(18)} ║\n` +
+            `╚═══════════════════════════════════╝`;
 
-        await escapePrinter.printCustom(sheetContent);
+        try {
+            await escapePrinter.printCustom(sheetContent);
+        } catch (e) {
+            console.warn("Answer sheet print failed:", e.message);
+        }
 
         return {
             success: true,
             isAnswerSheet: true,
-            message: "ANSWER SHEET PRINTED."
+            message: "SUPERVISOR ANSWER KEY DISPATCHED TO PRINTER."
         };
     }
 
     getGameStatus() {
+        const puzzle = this.getCurrentPuzzle();
         return {
             mode: this.mode,
-            currentStage: this.currentStage,
+            currentStage: this.currentStage + 1,
             totalPuzzles: this.totalPuzzles,
+            activePuzzle: puzzle ? {
+                id: puzzle.id,
+                taskId: puzzle.taskId,
+                type: puzzle.originalType || puzzle.type,
+                difficulty: puzzle.difficulty,
+                clueText: puzzle.clueText,
+                hintsUsed: this.hintsUsed[puzzle.id] || 0
+            } : null,
             hintsUsed: Object.values(this.hintsUsed).reduce((a, b) => a + b, 0),
+            hintsUsedForCurrent: puzzle ? (this.hintsUsed[puzzle.id] || 0) : 0,
+            hintsMax: this.maxHintsPerPuzzle,
             totalHintPenalty: this.totalHintPenalty,
             elapsedTime: this.getElapsedTime(),
+            unlockedHints: this.getUnlockedHintsForCurrent(),
             puzzles: this.puzzles.map(p => ({
                 id: p.id,
+                taskId: p.taskId,
                 type: p.originalType || p.type,
                 difficulty: p.difficulty,
+                answerCode: p.answerCode,
                 hintsUsed: this.hintsUsed[p.id] || 0
             }))
         };

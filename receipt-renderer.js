@@ -7,7 +7,6 @@ class ReceiptRenderer {
     constructor() {
         this.templatePath = path.join(__dirname, 'templates', 'receipt.html');
         this.templateSource = fs.readFileSync(this.templatePath, 'utf8');
-        this.templateSource = fs.readFileSync(this.templatePath, 'utf8');
 
         // Register helpers
         handlebars.registerHelper('eq', function (a, b) {
@@ -15,6 +14,15 @@ class ReceiptRenderer {
         });
         handlebars.registerHelper('multiply', function (a, b) {
             return Number(a) * Number(b);
+        });
+        handlebars.registerHelper('add', function (a, b) {
+            return Number(a) + Number(b);
+        });
+        handlebars.registerHelper('mod', function (a, b) {
+            return Number(a) % Number(b);
+        });
+        handlebars.registerHelper('isFifth', function (index) {
+            return (Number(index) + 1) % 5 === 0;
         });
 
         this.template = handlebars.compile(this.templateSource);
@@ -30,10 +38,10 @@ class ReceiptRenderer {
                 html: html,
                 type: 'png',
                 transparent: false,
-                content: data, // Allows direct variable injection too
+                content: data,
                 puppeteerArgs: {
-                    executablePath: process.env.PUPPETEER_EXECUTABLE_PATH, // In case of packaged app issues
-                    args: ['--no-sandbox']
+                    executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
+                    args: ['--no-sandbox', '--disable-setuid-sandbox']
                 }
             });
 

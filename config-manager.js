@@ -17,11 +17,21 @@ class ConfigManager {
             const userDataPath = path.join(process.cwd(), 'config.json');
             // In packaged app, process.cwd() might vary, but for this simple setup it often works.
             // Better alternative for robust "next to exe" logic:
-            const exeDir = path.dirname(app.getPath('exe'));
-            const prodConfigPath = path.join(exeDir, 'config.json');
+            const electron = require('electron');
+            const app = electron && electron.app ? electron.app : null;
+
+            let prodConfigPath = null;
+            if (app && typeof app.getPath === 'function') {
+                try {
+                    const exeDir = path.dirname(app.getPath('exe'));
+                    prodConfigPath = path.join(exeDir, 'config.json');
+                } catch (e) {
+                    prodConfigPath = null;
+                }
+            }
 
             let configPath = userDataPath;
-            if (fs.existsSync(prodConfigPath)) {
+            if (prodConfigPath && fs.existsSync(prodConfigPath)) {
                 configPath = prodConfigPath;
             }
 
