@@ -5,7 +5,7 @@
 console.log("Tactile Console Renderer Loaded");
 
 // Safe API bridge fallback (for testing in standalone browser or Electron)
-const api = window.api || {
+const escapeApi = window.api || {
     getTheme: async (name) => ({
         name: name || 'matrix',
         path: `themes/${name || 'matrix'}/style.css`,
@@ -345,13 +345,13 @@ async function initThemes() {
             console.error("[DEBUG] dom.themeCardsGrid is NULL! Looking up by ID...");
             dom.themeCardsGrid = document.getElementById('theme-cards-grid');
         }
-        console.log("[DEBUG] Fetching themes list via api.getThemesList()...");
-        state.themesList = await api.getThemesList();
+        console.log("[DEBUG] Fetching themes list via escapeApi.getThemesList()...");
+        state.themesList = await escapeApi.getThemesList();
         console.log("[DEBUG] Themes list fetched successfully:", state.themesList ? state.themesList.length : 0);
         renderThemeCards();
 
-        console.log("[DEBUG] Fetching current theme via api.getTheme()...");
-        const current = await api.getTheme();
+        console.log("[DEBUG] Fetching current theme via escapeApi.getTheme()...");
+        const current = await escapeApi.getTheme();
         console.log("[DEBUG] Current theme fetched:", current);
         if (current && current.name) {
             applyTheme(current.name, current.config);
@@ -389,7 +389,7 @@ async function selectTheme(themeId) {
     });
 
     try {
-        const res = await api.setTheme(themeId);
+        const res = await escapeApi.setTheme(themeId);
         applyTheme(themeId, res.config);
     } catch (e) {
         console.warn("Theme set error:", e);
@@ -447,7 +447,7 @@ async function launchMission() {
     dom.btnStartGame.disabled = true;
 
     try {
-        const res = await api.startGame({
+        const res = await escapeApi.startGame({
             theme: state.selectedTheme,
             count: state.selectedLength
         });
@@ -650,7 +650,7 @@ async function submitCurrentCode(isScan = false) {
     await appendLog(`> ${code}`, "menu-line");
 
     try {
-        const result = await api.submitCode(code);
+        const result = await escapeApi.submitCode(code);
         state.inputBuffer = '';
         updateCodeDisplay();
 
@@ -772,7 +772,7 @@ function closeAllDrawers() {
 
 async function unlockHint(hintIndex) {
     try {
-        const res = await api.requestHint(hintIndex);
+        const res = await escapeApi.requestHint(hintIndex);
 
         if (res && res.success) {
             if (res.penaltyMs) {
@@ -859,7 +859,7 @@ function setupSupervisorControls() {
 
     dom.btnSupAnswers.addEventListener('click', async () => {
         soundEngine.play('click');
-        const res = await api.printAnswerSheet();
+        const res = await escapeApi.printAnswerSheet();
         soundEngine.play('print');
         await appendLog(`📋 ${res.message}`, "system-msg");
         dom.supervisorModal.classList.add('hidden');
@@ -867,7 +867,7 @@ function setupSupervisorControls() {
 
     dom.btnSupTestprint.addEventListener('click', async () => {
         soundEngine.play('click');
-        await api.testPrint();
+        await escapeApi.testPrint();
         soundEngine.play('print');
         await appendLog("🖨️ TEST DIAGNOSTIC RECEIPT DISPATCHED.", "system-msg");
         dom.supervisorModal.classList.add('hidden');
@@ -889,7 +889,7 @@ function setupActionButtons() {
     dom.btnReprintReceipt.addEventListener('click', async () => {
         soundEngine.play('click');
         try {
-            const res = await api.reprintCurrent();
+            const res = await escapeApi.reprintCurrent();
             soundEngine.play('print');
             await appendLog(`🖨️ ${res.message || 'REPRINTING TASK RECEIPT...'}`, "system-msg");
         } catch (e) {
