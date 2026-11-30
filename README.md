@@ -115,3 +115,4 @@ To quit kiosk mode at any time, press **`Ctrl+Q`**.
      - 📋 **Print Master Answer Key**: Prints complete solutions for gamemasters.
      - 🖨️ **Test Thermal Printer**: Sends hardware diagnostic printout.
      - 🎨 **Return to Mission Picker**: Reconfigure length or theme.
+
